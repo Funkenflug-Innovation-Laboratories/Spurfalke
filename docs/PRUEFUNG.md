@@ -16,9 +16,9 @@ Die Vergleichswerte für Koordinaten, Anweisungen, Zeitverlauf, Tempolimits und 
 
 ## Android
 
-134 lokale Tests mit den Offline-Testdaten bestanden, keine übersprungen. Die separaten Java-Tests für Fahrterkennung, Sensorverlauf, OBD und Belege bestanden. Android Lint meldete 0 Fehler und 86 Warnungen für den CAR-Debugbuild. Für alle drei APKs wurden Paketkennung, Label und Signatur geprüft. Motorcycle enthält keine Bluetooth-Berechtigung.
+135 lokale Tests mit den Offline-Testdaten bestanden, keine übersprungen. Die separaten Java-Tests für Fahrterkennung, Sensorverlauf, OBD und Belege bestanden. Android Lint meldete 0 Fehler und 86 Warnungen für den CAR-Debugbuild. Für alle drei APKs wurden Paketkennung, Label und Signatur geprüft. Motorcycle enthält keine Bluetooth-Berechtigung.
 
-Der Umzug von CAR Test wurde auf einem Samsung Galaxy A71 überprüft. Die App hat die Kartendateien und die Entschlüsselung des übernommenen Zugangs geprüft. Eine echte FIN-Abfrage und die Zoomfunktion während der Fahrt stehen noch aus.
+Der Umzug von CAR Test wurde auf einem Samsung Galaxy A71 überprüft. Die App hat die Kartendateien und die Entschlüsselung des übernommenen Zugangs geprüft. Auch nach einem weiteren Update zeigte der Zugang den gespeicherten Zustand. Beim Wechsel der Leisten änderte sich die Kartenhöhe im zweiten Test von 1.820 auf 1.451 Pixel. Der Mittelpunkt des Pfeils blieb im Kartenlayout mit und ohne Leisten und bei den beiden Zoomtasten auf derselben Position. Während dieser Messung fehlte der GPS-Fix. Eine echte FIN-Abfrage und die Zoomfunktion während der Fahrt stehen noch aus.
 
 ## iOS
 
