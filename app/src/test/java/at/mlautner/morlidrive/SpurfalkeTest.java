@@ -59,6 +59,14 @@ public class SpurfalkeTest {
             entry.apply(db,true);assertEquals("50",db.get(key,""));
         }
     }
+    @Test public void bottomAndTopBarsDoNotMoveTheGpsPivot(){
+        for(boolean ahead:new boolean[]{false,true}){
+            int center=MapScene.centerY(1376,0,0,ahead);
+            assertEquals(center,MapScene.centerY(1746,0,370,ahead));
+            assertEquals(center,MapScene.centerY(1556,0,180,ahead));
+            assertEquals(center+142,MapScene.centerY(1518,142,0,ahead));
+        }
+    }
     @Test public void followPinchUsesSpanOnly(){
         assertEquals(17,MapScene.scaleZoom(16,200,100),0.00001);
         assertEquals(15,MapScene.scaleZoom(16,60,120),0.00001);

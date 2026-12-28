@@ -514,6 +514,8 @@ public final class MainActivity extends android.app.Activity {
         }
         strip.addView(actions);
         shortcutsBar = strip;
+        if(portrait)map.surroundingBars(null,strip,navigationBar);
+        else map.surroundingBars(null,navigationBar);
         if (portrait && actions.getChildCount()>0) root.addView(strip,-1,-2);
         return root;
     }
@@ -628,6 +630,7 @@ public final class MainActivity extends android.app.Activity {
         linearLayoutColumn.addView(fullFrame, new android.widget.LinearLayout.LayoutParams(-1, 0, 1.0f));
         show(MainActivity.Area.DRIVE, linearLayoutColumn, jSONObject == null ? new MainActivity$$ExternalSyntheticLambda21(this) : new MainActivity$$ExternalSyntheticLambda55(this));
         this.fullMap = mapViewCreateMap;
+        mapViewCreateMap.surroundingBars(linearLayoutRow);
         chrome.bind(linearLayoutRow, fullFrame.findViewWithTag("gps-center"));
         this.navigationBar.setVisibility(android.view.View.GONE);
     }

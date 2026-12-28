@@ -95,7 +95,7 @@ final class CarImport {
                         if(v instanceof String)nav.putString(key,(String)v);
                     }
                     nav.apply();VehicleIdentity.enable(a,secrets.getBoolean("read_vin",true));
-                    db.set("import_check",files.length+" Dateien geprüft · "+keys+" API-Zugänge geprüft");
+                    db.set("import_check",files.length+" Dateien · "+keys+(keys==1?" API-Zugang geprüft":" API-Zugänge geprüft"));
                     out.setTransactionSuccessful();
                 }finally{out.endTransaction();secrets.clear();}
                 try{require(r,"finish");}catch(Exception ignored){}

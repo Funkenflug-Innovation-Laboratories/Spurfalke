@@ -184,6 +184,10 @@ final class DriveMap extends FrameLayout {
         trail.requestRedraw();
     }
 
+    void surroundingBars(android.view.View top,android.view.View... bottom){
+        if(scene!=null)scene.surroundingBars(top,bottom);
+    }
+
     void zoom(int step) {
         if (raster!=null) { raster.zoom(step); return; }
         userZoom=true;

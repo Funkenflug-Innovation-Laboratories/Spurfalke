@@ -24,7 +24,7 @@ final class SettingsPanel {
         String size=db.get(Cockpit97.key(db,"tank"),"");
         String info=db.calibrated()?Garage.fmt("%,.0f km",db.odo()):"Kilometerstand offen";
         ui.add(summary,ui.text(info+"   ·   "+(size.isEmpty()?"Tankgröße offen":size+" l Tank"),15,TEXT));
-        String report=db.get("import_check","");
+        String report=db.get("import_check","").replace("1 API-Zugänge geprüft","1 API-Zugang geprüft");
         if(!report.isEmpty())ui.add(summary,ui.text("Umzug · "+report,12,MUTED));
         if(Edition.OBD){
             String last=db.get("vin_seen_"+db.vehicleArg(),"");
@@ -41,6 +41,10 @@ final class SettingsPanel {
         groups=ui.column();ui.add(root,groups);
         empty=ui.text("Keine passende Einstellung",15,MUTED);empty.setVisibility(View.GONE);
         ui.add(root,empty);
+        TextView version=ui.text(Edition.TITLE+"  ·  "+BuildConfig.VERSION_NAME,12,MUTED);
+        version.setGravity(Gravity.CENTER_HORIZONTAL);
+        version.setPadding(0,ui.dp(8),0,ui.dp(8));
+        ui.add(root,version);
         search.addTextChangedListener(new TextWatcher(){
             public void onTextChanged(CharSequence s,int start,int before,int count){filter();}
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}

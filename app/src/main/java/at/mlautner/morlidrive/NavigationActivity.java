@@ -160,6 +160,7 @@ public final class NavigationActivity extends Activity {
         mapPanel.addView(cross,new FrameLayout.LayoutParams(-1,-1));
         cross.setVisibility(View.GONE);
         centerButton=CenterButton.attach(mapPanel,this::recenter);
+        scene.surroundingBars(null,row);
         chrome.bind(row,centerButton);
         centerButton.setSelected(true);
         overlay=new RouteOverlay(map);

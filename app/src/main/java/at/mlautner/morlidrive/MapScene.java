@@ -602,16 +602,45 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         map.rotate(new Rotation(rotation,w/2f,h/2f));
     }
 
+    private View upperBar;
+    private View[] lowerBars=new View[0];
+    void surroundingBars(View top,View... bottom){
+        upperBar=top;lowerBars=bottom;
+        requestLayout();
+    }
+    private static int freed(View bar){
+        if(bar==null || bar.getVisibility()!=GONE || bar.getParent()==null)return 0;
+        // A GONE view retains the actual extent of its last visible layout.
+        int h=bar.getHeight();
+        if(bar.getLayoutParams() instanceof ViewGroup.MarginLayoutParams){
+            ViewGroup.MarginLayoutParams p=(ViewGroup.MarginLayoutParams)bar.getLayoutParams();
+            h+=p.topMargin+p.bottomMargin;
+        }
+        return h;
+    }
+    static int centerY(int height,int above,int below,boolean ahead){
+        int visible=height-above-below;
+        if(visible<=0)return height/2;
+        return above+(ahead?Math.round(visible*.60f):visible/2);
+    }
+    private int anchor(int height){
+        int below=0;
+        for(View v:lowerBars)below+=freed(v);
+        return centerY(height,freed(upperBar),below,tilted && !prefs.getBoolean("northUp",false));
+    }
     @Override protected void onMeasure(int widthSpec,int heightSpec) {
         super.onMeasure(widthSpec,heightSpec);
         if(street.getVisibility()==VISIBLE)street.measure(MeasureSpec.makeMeasureSpec(Math.max(1,getMeasuredWidth()-new DriveUi(getContext()).dp(80)),MeasureSpec.AT_MOST),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
-        if (tilted) map.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(),MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(Math.round(getMeasuredHeight()*1.37f),MeasureSpec.EXACTLY));
+        // Expand the tile surface in both directions around the stable screen pivot.
+        int height=getMeasuredHeight(),cy=anchor(height);
+        int extent=Math.max(2*Math.max(cy,height-cy),tilted?Math.round(height*1.37f):height);
+        map.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(),MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(extent,MeasureSpec.EXACTLY));
     }
 
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom) {
         int w=right-left,h=bottom-top;
-        int cy=tilted && !prefs.getBoolean("northUp",false) ? Math.round(h*.60f) : h/2;
+        int cy=anchor(h);
         int mh=map.getMeasuredHeight();
         map.layout(0,cy-mh/2,w,cy-mh/2+mh);
         map.setPivotX(w/2f);
