@@ -1,0 +1,102 @@
+plugins { id 'com.android.application' }
+
+def releaseKeystore = providers.environmentVariable('SPURFALKE_KEYSTORE')
+def releasePassword = providers.environmentVariable('SPURFALKE_STORE_PASSWORD')
+
+def edition = project.findProperty('edition') ?: 'CAR'
+def variants = [CAR:'car', Motorcycle:'motorcycle', LKW:'lkw']
+if (!variants.containsKey(edition)) throw new GradleException('Edition muss CAR, Motorcycle oder LKW sein')
+android {
+    if (edition == 'Motorcycle') {
+        sourceSets.debug.manifest.srcFile 'src/motorcycle/AndroidManifest.xml'
+        sourceSets.release.manifest.srcFile 'src/motorcycle/AndroidManifest.xml'
+    }
+    sourceSets.main.assets.srcDir '../vehicles'
+    buildFeatures { buildConfig true }
+    namespace 'at.mlautner.morlidrive'
+    testOptions.unitTests.includeAndroidResources = true
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'at.mlautner.spurfalke.' + variants[edition]
+        buildConfigField 'String', 'EDITION', '"' + edition + '"'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        manifestPlaceholders = [
+            labName: 'Spurfalke ' + edition,
+            labIcon: edition=='Motorcycle' ? '@drawable/ic_motorcycle' : edition=='LKW' ? '@drawable/ic_lkw' : '@drawable/ic_drive'
+        ]
+        versionName '1.0.0'
+        testInstrumentationRunner 'at.mlautner.morlidrive.SmokeInstrumentation'
+    }
+    androidResources { noCompress += ['addr','limits'] }
+    signingConfigs {
+        if (releaseKeystore.isPresent() && releasePassword.isPresent()) {
+            release {
+                storeFile file(releaseKeystore.get())
+                storeType 'PKCS12'
+                storePassword releasePassword.get()
+                keyAlias 'spurfalke'
+                keyPassword releasePassword.get()
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+            manifestPlaceholders = [labName: 'Spurfalke ' + edition + ' Test']
+        }
+        release {
+            if (signingConfigs.findByName('release') != null) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+def hostTestClasses = layout.buildDirectory.dir('host-test-classes')
+def compileHostTests = tasks.register('compileHostTests', JavaCompile) {
+    source fileTree('src/main/java') {
+        include '**/LiveData.java', '**/TripEngine.java', '**/ObdCodec.java', '**/ReceiptParser.java'
+    }
+    source fileTree('../tests') { include '*.java' }
+    classpath = files()
+    destinationDirectory = hostTestClasses
+    options.release = 8
+}
+
+def hostTests = tasks.register('hostTests') {
+    group = 'verification'
+    description = 'Runs the existing trip, OBD and receipt tests.'
+}
+['LiveDataTest', 'TripEngineTest', 'ObdCodecTest', 'ReceiptParserTest'].each { testClass ->
+    def runTest = tasks.register("run${testClass}", JavaExec) {
+        dependsOn compileHostTests
+        classpath = files(hostTestClasses)
+        mainClass = testClass
+    }
+    hostTests.configure { dependsOn runTest }
+}
+tasks.named('check') { dependsOn hostTests }
+
+
+
+dependencies {
+    implementation 'eu.agno3.jcifs:jcifs-ng:2.1.10'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    implementation files('libs/brouter.jar')
+    implementation 'org.mapsforge:mapsforge-map-android:0.25.0'
+    implementation 'org.mapsforge:mapsforge-map-reader:0.25.0'
+    implementation 'org.mapsforge:mapsforge-themes:0.25.0'
+    implementation 'com.caverock:androidsvg:1.4'
+}
+
+tasks.withType(Test).configureEach { systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2' }
