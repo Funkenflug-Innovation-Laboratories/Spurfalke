@@ -2,7 +2,11 @@
 
 ## Android CAR 1.0.2 · Build 11
 
-Alle 163 lokalen Android-Tests und die separaten Java-Tests bestanden. Die Tests für das Anordnen prüfen die Vorschau, den Abbruch, das Ablegen, breite Kacheln, Tacho-Einstellungen, vorübergehend fehlende Sensoren und getrennte Reihenfolgen für zwei Fahrzeuge und beide Ansichten. Die Abfrage 22 100C ist mit einer simulierten Antwort abgedeckt. Die Geste und dieser Tankwert sind am A71 noch ungeprüft.
+Alle 163 lokalen Android-Tests, die separaten Java-Tests und der Android-Build auf GitHub bestanden. Android Lint meldete 0 Fehler und 87 Warnungen. Die zusätzliche Warnung betrifft den fehlenden XML-Konstruktor der direkt im Java-Code erzeugten Kachelansicht.
+
+Die Tests für das Anordnen prüfen die Vorschau, den Abbruch, das Ablegen, breite Kacheln, Tacho-Einstellungen, vorübergehend fehlende Sensoren und getrennte Reihenfolgen für zwei Fahrzeuge und beide Ansichten. Nach dem signierten Update auf dem Galaxy A71 ließ sich die Drehzahl in **Meine Anzeigen** im Querformat per langem Druck verschieben. Im Hochformat blieb die Reihenfolge erhalten. Die Kachel ließ sich über eine Zeilengrenze zurückziehen.
+
+Bei der Installation war die Zündung bereits aus. Die Abfrage 22 100C ist mit einer simulierten Antwort abgedeckt. Die Prüfung dieses Tankwerts am Fahrzeug steht aus.
 
 ## Android CAR 1.0.2 · Build 10
 
