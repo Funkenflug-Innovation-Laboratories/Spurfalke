@@ -1,0 +1,189 @@
+package at.mlautner.morlidrive;
+
+import android.app.AlertDialog;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.*;
+import java.util.*;
+import org.json.JSONObject;
+import static at.mlautner.morlidrive.CarCosts.euros;
+import static at.mlautner.morlidrive.DriveUi.*;
+
+final class Taxometer {
+    private final MainActivity a;
+    private final Store db;
+    private final DriveUi ui;
+    private final String vehicle,name;
+    private final Map<String,EditText> fields=new LinkedHashMap<>();
+
+    Taxometer(MainActivity activity,Store store){
+        a=activity;
+        db=store;
+        ui=new DriveUi(activity);
+        vehicle=db.vehicleArg();
+        name=db.vehicle().optString("name","");
+    }
+
+    private static String fmt(String pattern,Object... values){
+        return String.format(Locale.GERMANY,pattern,values);
+    }
+    private void row(LinearLayout card,String title,String value,int color){
+        LinearLayout row=ui.row();
+        row.addView(ui.text(title,15,MUTED),new LinearLayout.LayoutParams(0,-2,1));
+        row.addView(ui.title(value,16,color));
+        ui.add(card,row);
+    }
+    private void item(LinearLayout card,String title,double value,int color){
+        row(card,title,Double.isFinite(value)?euros(value,4):"–",Double.isFinite(value)?color:MUTED);
+    }
+
+    LinearLayout dashboard(){
+        CarCosts c=CarCosts.read(db);
+        LinearLayout box=ui.column();
+        LinearLayout summary=ui.card(box,name+"  ·  Kosten pro km",GREEN);
+        boolean priced=Double.isFinite(c.total);
+        TextView amount=ui.title(priced?euros(c.total,3):"Kosten einrichten",priced?38:26,TEXT);
+        amount.setGravity(Gravity.CENTER_HORIZONTAL);
+        ui.add(summary,amount);
+        TextView info=ui.text(priced?(c.partial?"Teilbetrag":"Schätzung inkl. Wertverlust")+
+                "  ·  "+euros(100*c.total,2)+" / 100 km":"Gib deine Fahrzeugkosten ein. Die App übernimmt verfügbare Tankdaten.",14,
+                c.partial?AMBER:GREEN);
+        info.setGravity(Gravity.CENTER_HORIZONTAL);
+        ui.add(summary,info);
+        if(priced && c.total>0){
+            LinearLayout strip=ui.row();
+            double[] values={c.fuel,c.oil,c.service,c.repairs,c.fixed,c.loss};
+            int[] colors={BLUE,AMBER,AMBER,AMBER,VIOLET,GREEN};
+            for(int i=0;i<values.length;i++)if(values[i]>0){
+                View part=new View(a);
+                part.setBackground(ui.panel(colors[i],3,0));
+                LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(0,ui.dp(6),(float)(values[i]/c.total));
+                size.setMarginEnd(ui.dp(2));
+                strip.addView(part,size);
+            }
+            ui.add(summary,strip);
+        }
+        ui.action(summary,"Kosten bearbeiten",GREEN,this::settings);
+        LinearLayout journey=ui.card(box,"Fahrtkosten",BLUE);
+        TextView trip=ui.title("",21,TEXT);
+        ui.add(journey,trip);
+        Runnable refresh=new Runnable(){
+            boolean lastLive=true;
+            double previous;
+            @Override public void run(){
+                if(!vehicle.equals(db.vehicleArg())){a.openTaxometer();return;}
+                boolean live=DriveService.driving;
+                if(!live && lastLive)previous=db.sum("SELECT meters FROM trips WHERE vehicle_id=? AND ended IS NOT NULL AND meters>0 ORDER BY ended DESC LIMIT 1",vehicle);
+                double km=(live?DriveService.tripMeters:previous)/1000;
+                String label=live?"Aktuell":"Letzte Fahrt";
+                DriveUi.updateText(trip,km>0 || live?label+fmt("  ·  %,.1f km  ·  ",km)+euros(km*c.total,2):"Noch keine Fahrt");
+                lastLive=live;
+                if(trip.isAttachedToWindow())trip.postDelayed(this,1000);
+            }
+        };
+        trip.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            @Override public void onViewAttachedToWindow(View v){v.post(refresh);}
+            @Override public void onViewDetachedFromWindow(View v){v.removeCallbacks(refresh);}
+        });
+        LinearLayout detail=ui.card(box,"Aufteilung pro Kilometer",TEXT);
+        item(detail,"Kraftstoff",c.fuel,BLUE);
+        item(detail,"Ölwechsel",c.oil,AMBER);
+        item(detail,"Sonstiger Service",c.service,AMBER);
+        item(detail,"Weitere Wartung",c.repairs,AMBER);
+        item(detail,"Fixkosten",c.fixed,VIOLET);
+        item(detail,"Laufende Kosten",c.running,TEXT);
+        item(detail,"Wertverlust",c.loss,GREEN);
+        if(c.partial)ui.add(detail,ui.text("Positionen mit – fehlen in der Summe.",14,MUTED));
+        LinearLayout basis=ui.card(box,"Berechnungsgrundlage",BLUE);
+        row(basis,"Seit dem Kauf",Double.isFinite(c.distance)?fmt("%,.0f km",c.distance):"–",TEXT);
+        if(!db.calibrated())ui.add(basis,ui.text("Für die Strecke seit Kauf den Kilometerstand im Fahrzeugprofil kalibrieren.",14,AMBER));
+        row(basis,c.bookConsumption?"Ø aus Tankbuch":"Ø aus Eingabe",c.litres100>0?fmt("%.2f l/100 km",c.litres100):"–",TEXT);
+        row(basis,c.bookPrice?"Tankbuchpreis":"Ersatzpreis",c.litrePrice>0?euros(c.litrePrice,3)+" / l":"–",TEXT);
+        ui.add(basis,ui.text("Die Fahrtkosten verwenden den heutigen Kilometersatz. Änderungen wirken auch auf die Schätzung der letzten Fahrt.",14,MUTED));
+        ui.action(basis,"Tankbuch öffnen",BLUE,a::openTankBook);
+        return box;
+    }
+
+    private void field(LinearLayout parent,JSONObject saved,String key,String label,String hint){
+        String value=saved.optString(key,"").replace('.',',');
+        EditText edit=ui.field(parent,label,hint,value,8194);
+        edit.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789.,"));
+        edit.setRawInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        fields.put(key,edit);
+    }
+    private void pair(LinearLayout parent,JSONObject saved,String cost,String label,String interval,String distance){
+        LinearLayout group=ui.row(),left=ui.column(),right=ui.column();
+        group.addView(left,new LinearLayout.LayoutParams(0,-2,1));
+        group.addView(new Space(a),ui.dp(10),1);
+        group.addView(right,new LinearLayout.LayoutParams(0,-2,1));
+        field(left,saved,cost,label,"€");
+        field(right,saved,interval,distance,"km");
+        ui.add(parent,group);
+    }
+    void settings(){
+        if(!a.settingsAllowed() || !vehicle.equals(db.vehicleArg()))return;
+        fields.clear();
+        JSONObject saved=CarCosts.load(db);
+        LinearLayout box=ui.column();
+        LinearLayout car=ui.card(box,"Kauf und heutiger Wert",GREEN);
+        ui.add(car,ui.text(db.calibrated()?fmt("Aktueller Kilometerstand  ·  %,.1f km",db.odo()):
+                "Bitte den aktuellen Kilometerstand im Profil kalibrieren.",14,BLUE));
+        field(car,saved,"price","Kaufpreis in €","z. B. 15.000");
+        field(car,saved,"start","Kilometerstand beim Kauf","km");
+        field(car,saved,"value","Heutiger Fahrzeugwert in €","Optional");
+        ui.add(car,ui.text("Der Wertverlust verteilt sich auf die Kilometer seit Kauf. Ohne heutigen Wert bleibt dieser Anteil offen.",14,MUTED));
+        LinearLayout service=ui.card(box,"Ölwechsel und Wartung",AMBER);
+        pair(service,saved,"oil","Ölwechsel in €","oilKm","Intervall in km");
+        pair(service,saved,"service","Service in €","serviceKm","Intervall in km");
+        field(service,saved,"repairs","Weitere Wartung seit Kauf in €","Reparaturen, Reifen …");
+        ui.add(service,ui.text("Öl und Service getrennt angeben. Bereits eingerechnete Arbeiten bei der weiteren Wartung weglassen. Garage-Ausgaben werden nicht automatisch addiert.",14,MUTED));
+        LinearLayout fixed=ui.card(box,"Fixkosten pro Jahr",VIOLET);
+        pair(fixed,saved,"annual","Betrag in €","annualKm","km pro Jahr");
+        ui.add(fixed,ui.text("Zum Beispiel Versicherung, Steuer und Vignette zusammen.",14,MUTED));
+        LinearLayout fuel=ui.card(box,"Kraftstoff",BLUE);
+        ui.add(fuel,ui.text("Zwei Volltankungen mit Kilometerstand liefern den Verbrauch. Ohne Tankbuchschnitt verwendet die App zuerst die Verbrauchsangabe aus dem Tankdialog. Für den Literpreis zählt der nach Litern gewichtete Belegpreis.",14,MUTED));
+        field(fuel,saved,"consumption","Ersatzverbrauch in l/100 km","Nur bei fehlendem Verbrauch");
+        field(fuel,saved,"litrePrice","Ersatzpreis in €/l","Nur bei fehlendem Tankpreis");
+        AlertDialog dialog=new DriveDialog(a).setTitle("Taxometer · "+name).setView(ui.scroll(box))
+                .setNegativeButton("Abbrechen",null).setPositiveButton("Speichern",null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(!vehicle.equals(db.vehicleArg())){dialog.dismiss();return;}
+            if(!a.settingsAllowed())return;
+            JSONObject result=validated();
+            if(result==null)return;
+            db.set("taxometer_"+vehicle,result.toString());
+            dialog.dismiss();
+            a.openTaxometer();
+        });
+    }
+
+    private JSONObject invalid(String key,String message){
+        EditText edit=fields.get(key);
+        edit.requestFocus();
+        edit.setError(message);
+        return null;
+    }
+    private JSONObject validated(){
+        JSONObject data=new JSONObject();
+        for(Map.Entry<String,EditText> entry:fields.entrySet()){
+            String key=entry.getKey();
+            try{
+                boolean fuel=key.equals("consumption") || key.equals("litrePrice");
+                double n=CarCosts.parse(entry.getValue().getText().toString(),fuel);
+                if(Double.isNaN(n))continue;
+                if(n==0 && (key.endsWith("Km") || fuel))
+                    return invalid(key,"Wert größer als 0 eingeben");
+                data.put(key,n);
+            }catch(NumberFormatException | org.json.JSONException ex){
+                return invalid(key,"Bitte Betrag oder Kilometer ohne Tausenderpunkte eingeben");
+            }
+        }
+        for(String key:new String[]{"oil","service","annual"}){
+            if(data.has(key) && !data.has(key+"Km"))return invalid(key+"Km","Zugehörige Kilometer eingeben");
+            if(!data.has(key) && data.has(key+"Km"))return invalid(key,"Zugehörigen Betrag eingeben");
+        }
+        if(db.calibrated() && data.optDouble("start")>db.odo())return invalid("start","Höher als der aktuelle Kilometerstand");
+        return data;
+    }
+}

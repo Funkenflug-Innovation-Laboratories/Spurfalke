@@ -301,6 +301,11 @@ public final class MainActivity extends android.app.Activity {
         show(MainActivity.Area.SETTINGS, page(str, -3688961, linearLayout, new MainActivity$$ExternalSyntheticLambda0(this)), new MainActivity$$ExternalSyntheticLambda0(this));
     }
 
+    void openTaxometer(){
+        Taxometer meter=new Taxometer(this,store);
+        show(Area.DRIVE,page("Taxometer",DriveUi.GREEN,meter.dashboard(),this::openDrive),this::openDrive);
+    }
+
     private android.view.View page(String str, int i, android.widget.LinearLayout linearLayout, Runnable runnable) {
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
         android.widget.LinearLayout linearLayoutRow = this.ui.row();
@@ -505,6 +510,7 @@ public final class MainActivity extends android.app.Activity {
                 case "Parken": icon=R.drawable.ic_park; action=()->mark(name); break;
                 case "Fahrten": icon=R.drawable.ic_history; color=DriveUi.VIOLET; action=this::history; break;
                 case "Fahrzeug": icon=Edition.BIKE?R.drawable.ic_motorcycle:Edition.TRUCK?R.drawable.ic_lkw:R.drawable.ic_car; action=this::showVehicle; break;
+                case "Taxometer": icon=R.drawable.ic_taxometer; color=DriveUi.GREEN; action=this::openTaxometer; break;
                 case "Tanken": continue; // Already pinned in the bottom bar.
                 default: continue;
             }
@@ -1173,6 +1179,7 @@ public final class MainActivity extends android.app.Activity {
         if(Edition.OBD)panel.action("Modell und Tankvolumen","fin vin erkennung datenbank",()->VehicleCatalog.show(this,store));
         panel.action("Fahrkomfort und virtueller Tank","verbrauch tankstand tageszähler",()->Comfort.show(this,store));
         panel.action("Garage · Wartung und Kosten","service",this::garage);
+        panel.action("Taxometer · Kilometerkosten","kaufpreis wertverlust wartung ölwechsel service fixkosten tank km",()->new Taxometer(this,store).settings());
 
         panel.group("Karte und Navigation",R.drawable.ic_nav,DriveUi.BLUE);
         panel.action("Navigation und Sprachansagen","route stimme tunnel gps",()->NavTools.options(this));

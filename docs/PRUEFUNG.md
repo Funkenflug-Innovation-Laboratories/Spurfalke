@@ -1,5 +1,15 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.2 · Build 13 und 14
+
+Für Build 14 bestanden alle 173 lokalen Android-Tests und die separaten Java-Tests. Android Lint meldete 0 Fehler und 87 Warnungen. Die signierte Aktualisierung und der Kaltstart auf dem A71 waren erfolgreich.
+
+Auf dem Galaxy A71 war die neue Schnellaktion **Taxometer** im Hochformat direkt neben **Fahrzeug** sichtbar. Das leere Kostenprofil zeigte die letzte Fahrt ohne erfundenen Preis an. Die Eingabemaske ließ sich öffnen und ohne Speichern verlassen. Nach dem Abstellen des Fahrzeugs meldete der Dienst keine aktive Aufzeichnung.
+
+Mit Testdaten aus zwei Volltankungen und einer Teilbetankung ergeben sich 6,0 l/100 km bei einem gewichteten Preis von 1,60 €/l. Mit Öl, Service, weiterer Wartung und Fixkosten sind das 0,206 €/km laufende Kosten. 6.000 € Wertverlust auf 40.000 km ergeben zusätzlich 0,150 €/km, zusammen 35,60 €/100 km. Die Tests prüfen außerdem leere Felder, Ersatzwerte, Fahrzeugwechsel, das Speichern von Intervallen und die Eingabe von Tausenderpunkten.
+
+Bei simulierten 130 km/h liegen die Übergänge vor der Ausfahrt bei rund 1.010, 540 und 250 Metern. Ein Test der Android-Animation prüft Zoom in beide Richtungen, eine feste Kartenmitte und den Abbruch durch manuelle Bedienung. Die Prüfung während der Fahrt steht aus.
+
 ## Android CAR 1.0.2 · Build 12
 
 51 gezielte Android-Tests sowie die Java-Tests bestanden. Geprüft wurden der größere Kartenpuffer im Hoch- und Querformat, der Platzbedarf der Kacheln bei versetzter Mitte, das Vorladen der nächsten Zoomstufe, die stufenweise Annäherung an eine Ausfahrt bei simulierten 130 km/h und das Fahrtende ohne weitere GPS- oder OBD-Ereignisse. Die Probefahrt mit automatischem Zoom steht aus.

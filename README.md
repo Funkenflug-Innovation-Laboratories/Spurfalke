@@ -2,9 +2,9 @@
 
 Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
 
-## Android CAR 1.0.2 · Build 12
+## Android CAR 1.0.2 · Build 14
 
-Die Kacheln in den beiden Sensoransichten lassen sich durch langes Drücken und Ziehen pro Fahrzeug anordnen. Das Cockpit zeigt eine gemeldete DPF-Regeneration und bietet den Turbo-Ladedruck als Anzeige. Die OBD-Auswertung ist auch während der Fahrt verfügbar.
+Das Taxometer schätzt die Kosten pro Kilometer und Fahrt. Die Offline-Karte lädt vor Abzweigungen die nächste Zoomstufe vor. Bei gleichzeitigem Verlust von GPS und OBD prüft der Fahrdienst auch ohne weitere Messwerte das Fahrtende.
 
 ## Downloads für Android 1.0.1 · Build 4
 
@@ -77,6 +77,18 @@ Signierte APKs setzen SPURFALKE_KEYSTORE für den Pfad zur PKCS12-Datei und SPUR
 Alle Varianten nutzen derzeit das Pkw-Straßenprofil. **LKW prüft keine Lkw-Verbote, Höhen, Breiten, Achslasten, Gewichtsgrenzen oder fahrzeugspezifischen Tempolimits.** Für Motorcycle gibt es ebenfalls noch kein eigenes Routingprofil. Jede Installation hat eigene Daten und Offline-Karten. Nur eine Variante gleichzeitig mit dem OBD-Adapter verbinden.
 
 Die österreichischen Zusatzdaten stammen aus [OpenStreetMap](https://www.openstreetmap.org/copyright) über [Geofabrik](https://download.geofabrik.de/europe/austria.html) unter ODbL. Mit Installationen von Python und osmium erzeugt `python tools/limits.py austria.osm.pbf app/src/main/assets/austria.limits` den separaten Tempoindex. Stand des enthaltenen Index ist der 22. Dezember 2026. Nur benachbarte Kacheln werden im Hintergrund entpackt.
+
+## Taxometer
+
+Über **Fahren → Taxometer** neben **Fahrzeug** öffnest du den Preis pro Kilometer, pro 100 km und für die laufende Fahrt. Im Stand nach Fahrtende erscheint die letzte gespeicherte Strecke mit dem aktuellen Kostensatz. Die Schnellaktion lässt sich unter **Cockpit und Bedienung** verschieben oder ausblenden.
+
+Unter **Einstellungen → Fahrzeug und Tank → Taxometer · Kilometerkosten** hinterlegst du deine Werte pro Fahrzeug. Leere Posten bleiben offen. Die App kennzeichnet die Summe dann als Teilbetrag und rechnet erst vor der Anzeige auf gerundete Beträge um.
+
+- **Kraftstoff** verwendet den Verbrauch zwischen Volltankungen mit Kilometerstand und den nach Litern gewichteten Preis der Tankbucheinträge. Fehlt der Verbrauch, gilt die Angabe aus dem Tankdialog. Für fehlende Werte gibt es im Taxometer einen Ersatzverbrauch und einen Ersatzpreis.
+- **Ölwechsel und sonstiger Service** teilen den jeweiligen Preis durch das Intervall in Kilometern. Ein im Service enthaltener Ölwechsel sollte nur einmal berücksichtigt werden.
+- **Weitere Wartung** verteilt einmalige Ausgaben seit dem Kauf auf die seitdem gefahrenen Kilometer. Garage-Einträge werden nicht zusätzlich eingerechnet.
+- **Fixkosten** teilen den jährlichen Betrag durch die erwartete Jahresfahrleistung.
+- **Wertverlust** verteilt die Differenz zwischen Kaufpreis und heutigem Fahrzeugwert auf die Kilometer seit Kauf. Ein Wertzuwachs wird mit 0 € Wertverlust angesetzt. Dafür braucht die App den Kilometerstand beim Kauf und einen kalibrierten aktuellen Stand. Die laufenden Kosten stehen auch separat in der Aufteilung.
 
 ## Tanken und Live-Sensoren
 

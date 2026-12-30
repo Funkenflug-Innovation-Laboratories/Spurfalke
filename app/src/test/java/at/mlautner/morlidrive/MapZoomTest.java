@@ -9,6 +9,17 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class MapZoomTest {
+    @Test public void motorwayTurnTakesPriorityOverSpeedHysteresis(){
+        assertEquals(14,MapScene.stableZoom(14,130,1012));
+        assertEquals(15,MapScene.stableZoom(14,130,1011));
+        assertEquals(15,MapScene.stableZoom(15,130,542));
+        assertEquals(16,MapScene.stableZoom(15,130,541));
+        assertEquals(16,MapScene.stableZoom(16,130,550));
+        assertEquals(17,MapScene.stableZoom(16,130,252));
+        assertEquals(15,MapScene.stableZoom(15,55,500));
+        assertEquals(16,MapScene.stableZoom(15,55,360));
+    }
+
     @Test public void motorwayApproachIsGradual(){
         int level=14;
         List<Integer> path=new ArrayList<>();

@@ -265,7 +265,9 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         int next=autoLevel(speed,turn);
         if(next==current || Math.abs(next-current)>1)return next;
         if(current==14 && next==15 && speed<95 && speed>=90 && (turn<0 || turn>=370))return current;
-        if(current==15 && next==16 && speed>=53 && (turn<0 || turn>=370))return current;
+        // Only hold a speed-triggered change at the 58 km/h threshold.
+        // Faster approaches need the full 15 seconds before the turn.
+        if(current==15 && next==16 && speed>=53 && speed<58 && (turn<0 || turn>=370))return current;
         if(current==18 && next==17 && turn>=0 && turn<65 && speed<50)return current;
         if(current==17 && next==16 && turn>=130 && turn<Math.max(155,8*speed/3.6))return current;
         if(current==16 && next==15 && turn>=370 && turn<Math.max(410,16*speed/3.6))return current;
