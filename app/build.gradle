@@ -22,7 +22,7 @@ android {
         buildConfigField 'String', 'EDITION', '"' + edition + '"'
         minSdk 26
         targetSdk 35
-        versionCode 24
+        versionCode 25
         manifestPlaceholders = [
             labName: 'Spurfalke ' + edition,
             labIcon: edition=='Motorcycle' ? '@drawable/ic_motorcycle' : edition=='LKW' ? '@drawable/ic_lkw' : '@drawable/ic_drive'

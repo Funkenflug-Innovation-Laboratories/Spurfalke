@@ -182,6 +182,9 @@ final class Taxometer {
         ui.add(box,ui.title(fmt("%.2f von %.2f km im Schnitt",data.acceptedMeters/1000,data.totalMeters/1000),20,GREEN));
         ui.add(box,ui.text(fmt("%d von %d Fahrten mit mindestens 250 m Messstrecke und 80 %% Abdeckung nach Fahrzeit und Strecke.",
                 data.accepted,data.trips.size()),15,TEXT));
+        if(data.recoveredTrips>0)ui.add(box,ui.text(fmt("Davon %.2f km aus ",data.recoveredMeters/1000)
+                +(data.recoveredTrips==1?"einer älteren Fahrt":data.recoveredTrips+" älteren Fahrten")
+                +". Lambda wurde mit dem Messbereich bis 32 nachgerechnet. Die Originaldaten bleiben erhalten.",14,BLUE));
         double missing=data.totalMeters-data.acceptedMeters;
         for(Map.Entry<String,double[]> line:data.excluded.entrySet()){
             double[] group=line.getValue();

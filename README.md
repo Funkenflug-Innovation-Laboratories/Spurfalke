@@ -2,7 +2,9 @@
 
 Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
 
-## Android CAR 1.0.2 · Build 24
+## Android CAR 1.0.2 · Build 25
+
+Bei älteren Golf-Aufzeichnungen prüft die App, ob die Werte der ersten Lambdasonde zur früheren Umrechnung passen. Nur wenn eine spätere Fahrt desselben Fahrzeugs auch den wiederkehrenden Grenzwert im Messbereich bis 32 bestätigt, rechnet sie diese Werte für die Auswertung nach. Die Originaldaten bleiben bestehen. Die CSV enthält in diesem Fall eine zusätzliche Spalte mit den nachgerechneten Werten.
 
 Für den Golf VII mit Dieselprofil vergleicht **Taxometer → Verbrauch vergleichen** auch die Einspritzmenge mit Luftmasse und Lambda. Die App fragt zunächst die [Standardmessgröße A2](https://obd2pid.com/pids) ab. Wenn sie fehlt und die VW-Fahrzeugdaten aktiviert sind, versucht sie den [VW-Messwert 1139](https://github.com/OBDb/Volkswagen-Golf/blob/main/signalsets/v3/default.json). Ob er verfügbar ist, hängt vom Motorsteuergerät ab. Die Schätzung setzt vier Zylinder und einen Viertaktmotor voraus. Sie nutzt nur zeitlich zusammenpassende Messungen. Unter **Welche Strecken zählen?** steht, welche Fahrten und Teilstrecken im Durchschnitt fehlen. Den manuellen Ersatzverbrauch bearbeitest du nur unter **Taxometer → Kosten bearbeiten**.
 

@@ -28,7 +28,7 @@ final class SensorReport {
 
     static final class Summary {
         int points,withData,moving,movingWithData;
-        boolean ongoing;
+        boolean ongoing,recovered;
         final Stat[] stats=new Stat[Telemetry.KEYS.length+EXTRA.length];
     }
 
@@ -39,6 +39,7 @@ final class SensorReport {
     // The local preview can include the current trip. Export only a completed trip.
     static Summary summarize(Store db,String vehicle,String trip,Writer out)throws IOException{
         Summary summary=new Summary();
+        summary.recovered=LegacyLambda.recover(db,vehicle,trip);
         Stat[] stats=summary.stats;
         StringBuilder cols=new StringBuilder("p.time");
         for(int i=0;i<stats.length;i++){
@@ -56,6 +57,7 @@ final class SensorReport {
                     ObdCodec.Signal sig=signal(i);
                     out.write(";"+sig.name+" ["+sig.unit+"]");
                 }
+                if(summary.recovered)out.write(";Lambdasonde 1 [λ] (Messbereich 32 nachgerechnet)");
                 out.write("\r\n");
             }
             java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.ROOT);
@@ -64,21 +66,29 @@ final class SensorReport {
                 summary.points++;
                 summary.ongoing=c.isNull(stats.length+1);
                 boolean valid=false;
+                double corrected=Double.NaN;
                 if(out!=null)out.write(fmt.format(new Date(c.getLong(0))));
                 for(int i=0;i<stats.length;i++){
                     if(out!=null)out.write(';');
                     if(c.isNull(i+1))continue;
                     double v=c.getDouble(i+1);
+                    if(out!=null && Double.isFinite(v))out.write(Double.toString(v).replace('.',','));
+                    if(summary.recovered && i<Telemetry.PIDS.length && Telemetry.PIDS[i]==36){
+                        corrected=LegacyLambda.convert(v);
+                        v=corrected;
+                    }
                     stats[i].add(v);
                     if(Double.isFinite(v))valid=true;
-                    if(out!=null && Double.isFinite(v))out.write(Double.toString(v).replace('.',','));
                 }
                 if(valid)summary.withData++;
                 if(c.getDouble(stats.length+2)>=3){
                     summary.moving++;
                     if(valid)summary.movingWithData++;
                 }
-                if(out!=null)out.write("\r\n");
+                if(out!=null){
+                    if(summary.recovered)out.write(";"+(Double.isFinite(corrected)?Double.toString(corrected).replace('.',','):""));
+                    out.write("\r\n");
+                }
             }
         }
         return summary;
@@ -90,7 +100,7 @@ final class SensorReport {
                 Summary summary=summarize(db,vehicle,trip,null);
                 Stat[] stats=summary.stats;
                 int family=FuelArchive.family(Cockpit97.idx(db,"fuelClass",0));
-                ObdFuel.Comparison flows=ObdFuel.readTrip(db,Long.parseLong(trip),0,ObdFuel.type(family)).comparison;
+                ObdFuel.Comparison flows=ObdFuel.readTrip(db,Long.parseLong(trip),0,ObdFuel.type(family),summary.recovered).comparison;
                 a.runOnUiThread(()->{
                     if(a.isFinishing() || a.isDestroyed() || !a.settingsAllowed())return;
                     DriveUi ui=new DriveUi(a);
@@ -100,6 +110,7 @@ final class SensorReport {
                     ui.add(box,ui.text(title+"\n"+channels+" Messgrößen · "+summary.withData+" von "+summary.points+" GPS-Punkten mit OBD-Daten.",14,DriveUi.MUTED));
                     if(summary.moving>0)ui.add(box,ui.text("Ab 3 km/h laut GPS · "+summary.movingWithData+" von "+summary.moving+" Punkten mit OBD-Daten",15,DriveUi.GREEN));
                     ui.add(box,ui.text("Mittelwerte je GPS-Punkt. Lücken zählen nicht als null.",14,DriveUi.MUTED));
+                    if(summary.recovered)ui.add(box,ui.text("Lambdasonde 1 wurde mit dem Messbereich bis 32 nachgerechnet. Die CSV enthält beide Werte.",14,DriveUi.BLUE));
                     if(summary.ongoing)ui.add(box,ui.text("Fahrt läuft · Zwischenstand beim Öffnen. CSV nach Fahrtende verfügbar.",14,DriveUi.BLUE));
                     if(java.util.Arrays.stream(flows.points).sum()>0){
                         ui.action(box,"Verbrauch dieser Fahrt vergleichen",DriveUi.BLUE,()->{

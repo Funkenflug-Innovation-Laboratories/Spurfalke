@@ -101,7 +101,9 @@ final class ObdFuel {
         long ended;
         final Comparison comparison=new Comparison();
         double matched,litres,idleLitres,observedSeconds,movingSeconds;
-        int points,direct,mass,air,injection,withObd;
+        int points,direct,mass,air,injection,withObd,airSamples,lambdaSamples;
+        LegacyLambda scale=LegacyLambda.UNKNOWN;
+        boolean recovered;
         TripEngine.Fix previous;
         Reading last;
         Trip(double meters){this.meters=meters;}
@@ -147,7 +149,12 @@ final class ObdFuel {
             if(usable())return "";
             if(points==0)return "Keine GPS-Punkte";
             if(withObd==0 && direct+mass+air+injection==0)return "Keine OBD-Messpunkte";
-            if(direct+mass+air+injection==0)return "OBD ohne berechenbaren Verbrauch";
+            if(direct+mass+air+injection==0){
+                if(airSamples==0 && lambdaSamples==0)return "OBD ohne Durchfluss, Luftmasse oder Lambda";
+                if(airSamples==0)return "Luftmasse fehlt";
+                if(lambdaSamples==0)return "Lambda fehlt";
+                return "Kein gültiges Wertepaar aus Luftmasse und Lambda";
+            }
             if(Math.round(matched)<250)return "Weniger als 250 m Messstrecke";
             if(matched+.001<meters*.80 || movingSeconds<=0 || observedSeconds<movingSeconds*.80)
                 return "Weniger als 80 % Abdeckung";
@@ -161,7 +168,8 @@ final class ObdFuel {
     private String signature="";
     private static volatile ObdFuel cached=new ObdFuel();
     double totalMeters,matched,litres,acceptedMeters,acceptedLitres,idle;
-    int accepted,direct,mass,air;
+    int accepted,direct,mass,air,recoveredTrips;
+    double recoveredMeters;
     boolean estimated;
     void finish(long id,Trip t){
         if(t==null)return;
@@ -174,6 +182,7 @@ final class ObdFuel {
         direct+=t.direct;mass+=t.mass;air+=t.air;
         if(t.usable()){
             accepted++;
+            if(t.recovered && t.air>0){recoveredTrips++;recoveredMeters+=t.matched;}
             acceptedMeters+=t.matched;
             acceptedLitres+=t.litres;
             idle+=t.idleLitres;
@@ -197,17 +206,24 @@ final class ObdFuel {
     }
     static ObdFuel scan(Store db,String vehicle,int family){
         ObdFuel result=new ObdFuel();
-        result.profile=vehicle+"_"+family;
+        boolean golf=family==FuelArchive.DIESEL && vehicle.equals(db.vehicleArg()) && VwCluster.golfTdi(db);
+        result.profile=vehicle+"_"+family+"_"+golf;
         ObdFuel old=cached;
+        long reference=Long.MIN_VALUE;
         // The points_trip_time index streams each trip in order. Never sort all GPS rows in memory.
-        String sql="SELECT id,meters,ended FROM trips WHERE vehicle_id=? AND ended IS NOT NULL AND meters>0 ORDER BY id";
+        String sql="SELECT id,meters,ended,started FROM trips WHERE vehicle_id=? AND ended IS NOT NULL AND meters>0 ORDER BY started DESC";
         try(Cursor rows=db.getReadableDatabase().rawQuery(sql,new String[]{vehicle})){
             while(rows.moveToNext()){
                 long id=rows.getLong(0),ended=rows.getLong(2);
                 double meters=rows.getDouble(1);
                 Trip trip=result.profile.equals(old.profile)?old.trips.get(id):null;
-                if(trip==null || trip.ended!=ended || trip.meters!=meters){
-                    trip=readTrip(db,id,meters,type(family));
+                if(trip!=null && (trip.ended!=ended || trip.meters!=meters))trip=null;
+                LegacyLambda scale=trip!=null?trip.scale:golf?LegacyLambda.scale(db,id):LegacyLambda.UNKNOWN;
+                if(scale==LegacyLambda.RANGE_32)reference=Math.max(reference,rows.getLong(3));
+                boolean recover=scale==LegacyLambda.STANDARD && ended<reference;
+                if(trip==null || trip.recovered!=recover){
+                    trip=readTrip(db,id,meters,type(family),recover);
+                    trip.scale=scale;
                     trip.ended=ended;
                 }
                 result.finish(id,trip);
@@ -215,8 +231,9 @@ final class ObdFuel {
         }
         return result;
     }
-    static Trip readTrip(Store db,long id,double meters,int fallback){
+    static Trip readTrip(Store db,long id,double meters,int fallback,boolean recover){
         Trip trip=new Trip(meters);
+        trip.recovered=recover;
         String sql="SELECT p.time,p.lat,p.lon,p.kmh,s.flow,s.pid_157,s.pid_16,s.pid_36,s.pid_52,s.pid_81,s.injection_lph,s.point "+
                 "FROM points p LEFT JOIN samples s ON s.point=p.id WHERE p.trip=? ORDER BY p.time,p.id";
         try(Cursor c=db.getReadableDatabase().rawQuery(sql,new String[]{Long.toString(id)})){
@@ -224,7 +241,11 @@ final class ObdFuel {
                 long time=c.getLong(0);
                 TripEngine.Fix f=new TripEngine.Fix(time,time,c.getDouble(1),c.getDouble(2),c.getDouble(3),1);
                 if(!c.isNull(11))trip.withObd++;
-                trip.accept(f,Reading.recorded(value(c,4),value(c,5),value(c,6),value(c,7),value(c,8),
+                double air=value(c,6),front=value(c,7),other=value(c,8);
+                if(Double.isFinite(air))trip.airSamples++;
+                if(Double.isFinite(front) || Double.isFinite(other))trip.lambdaSamples++;
+                if(recover)front=LegacyLambda.convert(front);
+                trip.accept(f,Reading.recorded(value(c,4),value(c,5),air,front,other,
                         c.isNull(9)?fallback:c.getInt(9),value(c,10)));
             }
         }
@@ -232,7 +253,7 @@ final class ObdFuel {
     }
     static void invalidate(){cached=new ObdFuel();}
     private static String key(Store db,int family){
-        return db.vehicleArg()+"_"+family+"_"+db.query("SELECT COUNT(*) AS n,MAX(ended) AS end,MAX(id) AS last,SUM(meters) AS m "+
+        return db.vehicleArg()+"_"+family+"_"+VwCluster.golfTdi(db)+"_"+db.query("SELECT COUNT(*) AS n,MAX(ended) AS end,MAX(id) AS last,SUM(meters) AS m "+
                 "FROM trips WHERE vehicle_id=? AND ended IS NOT NULL",db.vehicleArg()).toString();
     }
     static ObdFuel current(Store db,int selected){
