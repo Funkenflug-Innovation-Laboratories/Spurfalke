@@ -2,9 +2,9 @@
 
 Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
 
-## Android CAR 1.0.2 · Build 14
+## Android CAR 1.0.2 · Build 19
 
-Das Taxometer schätzt die Kosten pro Kilometer und Fahrt. Die Offline-Karte lädt vor Abzweigungen die nächste Zoomstufe vor. Bei gleichzeitigem Verlust von GPS und OBD prüft der Fahrdienst auch ohne weitere Messwerte das Fahrtende.
+Die Fahrtenliste zeigt die geschätzten Kosten pro Fahrt und Monat. Das Tankbuch berechnet die Preise getrennt nach Sorte über 30 Tage, 365 Tage und den gesamten Zeitraum. Ältere Paperless-Belege lassen sich anhand einer Vorschau prüfen.
 
 ## Downloads für Android 1.0.1 · Build 4
 
@@ -82,13 +82,25 @@ Die österreichischen Zusatzdaten stammen aus [OpenStreetMap](https://www.openst
 
 Über **Fahren → Taxometer** neben **Fahrzeug** öffnest du den Preis pro Kilometer, pro 100 km und für die laufende Fahrt. Im Stand nach Fahrtende erscheint die letzte gespeicherte Strecke mit dem aktuellen Kostensatz. Die Schnellaktion lässt sich unter **Cockpit und Bedienung** verschieben oder ausblenden.
 
-Unter **Einstellungen → Fahrzeug und Tank → Taxometer · Kilometerkosten** hinterlegst du deine Werte pro Fahrzeug. Leere Posten bleiben offen. Die App kennzeichnet die Summe dann als Teilbetrag und rechnet erst vor der Anzeige auf gerundete Beträge um.
+Unter **Einstellungen → Fahrzeug und Tank → Taxometer · Kilometerkosten** hinterlegst du deine Werte pro Fahrzeug. In **Fahrten** siehst du die Kosten pro Fahrt und für den ganzen Monat. Die Schätzung verwendet den aktuellen Kilometersatz auch für ältere Strecken. Fehlende Posten kennzeichnet die App mit „Teilbetrag“. Die Monatskosten und die in diesem Monat bezahlten Tankrechnungen sind getrennt ausgewiesen.
 
 - **Kraftstoff** verwendet den Verbrauch zwischen Volltankungen mit Kilometerstand und den nach Litern gewichteten Preis der Tankbucheinträge. Fehlt der Verbrauch, gilt die Angabe aus dem Tankdialog. Für fehlende Werte gibt es im Taxometer einen Ersatzverbrauch und einen Ersatzpreis.
 - **Ölwechsel und sonstiger Service** teilen den jeweiligen Preis durch das Intervall in Kilometern. Ein im Service enthaltener Ölwechsel sollte nur einmal berücksichtigt werden.
 - **Weitere Wartung** verteilt einmalige Ausgaben seit dem Kauf auf die seitdem gefahrenen Kilometer. Garage-Einträge werden nicht zusätzlich eingerechnet.
-- **Fixkosten** teilen den jährlichen Betrag durch die erwartete Jahresfahrleistung.
+- **Fixkosten** verteilen den Jahresbetrag auf die Jahreskilometer. 900 € Versicherung bei 15.000 km ergeben 6 Cent pro Kilometer. Wenn das Kilometerfeld leer ist, schätzt die App die Fahrleistung ab 30 Tagen anhand der beendeten Fahrten des Fahrzeugs. Sie betrachtet höchstens die letzten 365 Tage. Bei unvollständiger Aufzeichnung empfiehlt sich eine eigene Angabe. Diese hat Vorrang.
 - **Wertverlust** verteilt die Differenz zwischen Kaufpreis und heutigem Fahrzeugwert auf die Kilometer seit Kauf. Ein Wertzuwachs wird mit 0 € Wertverlust angesetzt. Dafür braucht die App den Kilometerstand beim Kauf und einen kalibrierten aktuellen Stand. Die laufenden Kosten stehen auch separat in der Aufteilung.
+
+## Spritpreise aus Paperless
+
+Unter **Tanken → Paperless sortieren → Fahrzeugsorte** wählst du Super 95, Super Plus 98, Super 100, Diesel oder Diesel Plus. Für gemischte Tankungen kannst du alle Diesel- oder alle Benzinsorten zusammenfassen. Heizöl hat eine separate Preisübersicht und zählt weder für die Fahrten noch für den Tankstand. Bei der manuellen Eingabe kannst du alle sechs Sorten auswählen.
+
+**Alte und neue Belege laden** durchsucht den Tankbelegfilter und sucht zusätzlich nach Kraftstoff- und Tankstellenbegriffen. Der Fahrzeug-Tag ist für die Preisauswertung optional. Belege anderer zugeordneter Fahrzeuge werden aussortiert. Die App liest Paperless und speichert die Preisdaten lokal. Der erkannte Originaltext wird für die Auswertung vorübergehend geladen.
+
+Die Preisübersicht zeigt den nach Litern gewichteten Durchschnitt über alle passenden Einträge und getrennt für 30 und 365 Tage. Ein Beleg zählt nur einmal. Unter **Prüfen** kannst du fehlende Angaben ergänzen und bei einem bereits gebuchten Bon die Sorte zuordnen. Eine Zuordnung ändert weder Tankstand noch Ausgaben. Für eine tatsächliche Buchung öffnest du den Beleg, prüfst die Tankdaten und speicherst ihn.
+
+**Bonfotos prüfen** zeigt bei unvollständig erkannten Belegen die erste Seite aus Paperless an. Antippen vergrößert die Vorschau. Wähle die Sorte und übernimm Liter und Kraftstoffbetrag vom Bon. Kontrolliere den errechneten Literpreis vor dem Speichern. Bei unleserlichen Angaben hilft **Überspringen**. Die Vorschau wird aus dem privaten App-Cache nach dem Laden wieder entfernt.
+
+Nach dem ersten Abruf aktualisiert **Tanken** eine mehr als sechs Stunden alte Preisübersicht beim Öffnen. Auch der optionale automatische Paperless-Abgleich erneuert die Preise. Ohne Verbindung bleibt die letzte vollständige Auswertung erhalten. Über **Nur gebuchte Tankvorgänge** lässt sich die zusätzliche Auswertung abschalten.
 
 ## Tanken und Live-Sensoren
 

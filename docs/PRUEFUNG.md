@@ -1,5 +1,15 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.2 · Build 15 bis 19
+
+Für Build 19 bestanden alle 180 lokalen Android-Tests und die separaten Java-Tests. Android Lint meldete 0 Fehler und 87 Warnungen.
+
+Auf dem Galaxy A71 zeigten die Fahrten im laufenden Monat Einzelbeträge und eine getrennte Monatsübersicht. Fehlender Verbrauch war als Teilbetrag kenntlich. Nach Eintragen eines vorläufigen Verbrauchs zeigte das Tankbuch die Spritkosten pro 100 km. Die Vorschau im Taxometer rechnete den Jahresbetrag in Cent pro Kilometer um.
+
+Der Abruf hat ältere Dokumente ohne Fahrzeug-Tag gefunden. Unvollständige OCR-Daten ließen sich auf dem A71 anhand der ersten Belegseite in der Preisübersicht ergänzen. Ein vorübergehender Verbindungsausfall ließ die vorherige Auswertung unverändert. Persönliche Belege und Fahrzeugeingaben sind nicht Teil der Tests.
+
+Die automatischen Tests prüfen sechs Sorten, die Gewichtung nach Litern, die Trennung von Heizöl und Fahrzeugkosten, doppelte Dokumente, abgebrochene Abrufe, Belege mit fehlendem Text, die Zuordnung zum Fahrzeug und die Hochrechnung der Jahreskilometer.
+
 ## Android CAR 1.0.2 · Build 13 und 14
 
 Für Build 14 bestanden alle 173 lokalen Android-Tests und die separaten Java-Tests. Android Lint meldete 0 Fehler und 87 Warnungen. Die signierte Aktualisierung und der Kaltstart auf dem A71 waren erfolgreich.

@@ -55,7 +55,7 @@ final class Logbook {
         String[] params={vehicle,""+month.getTimeInMillis(),""+end.getTimeInMillis()};
         JSONArray trips=db.query("SELECT trips.*,(SELECT count(*) FROM fuel_trip WHERE trip=trips.id) AS linked FROM trips WHERE vehicle_id=? AND started>=? AND started<? ORDER BY started DESC",params);
         double paid=db.sum("SELECT sum(total) FROM fuel WHERE vehicle_id=? AND time>=? AND time<?",params);
-        Rate rate=new Rate(db.query("SELECT odo,full,liters,total FROM fuel WHERE vehicle_id=? ORDER BY time,id",vehicle));
+        CarCosts costs=CarCosts.read(db);
         double km=0,work=0,personal=0,commute=0;
         for(int i=0;i<trips.length();i++){
             JSONObject row=trips.optJSONObject(i);
@@ -68,7 +68,12 @@ final class Logbook {
         ui.add(card,ui.title(fmt("%.1f km · %d Fahrten",km,trips.length()),20,DriveUi.TEXT));
         ui.add(card,ui.text(fmt("Privat %.1f km · Dienst %.1f km\nArbeitsweg %.1f km · Offen %.1f km\nGetankt für %.2f €",personal,work,commute,Math.max(0,km-personal-work-commute),paid),14,DriveUi.MUTED));
         ui.add(card,ui.text(Journey99.comparison(db,vehicle,month),14,DriveUi.BLUE));
-        ui.add(card,ui.text("Schätzung aus Volltankungen\n"+rate.estimate(km),14,DriveUi.GREEN));
+        ui.add(card,ui.title("Fahrtkosten  ·  "+costs.trip(km),19,DriveUi.GREEN));
+        if(Double.isFinite(costs.total)){
+            ui.add(card,ui.text("Mit dem aktuellen Kilometersatz von "+CarCosts.euros(costs.total,4)+
+                    (Double.isFinite(costs.fuel)?" inkl. Kraftstoff.":" ohne Kraftstoff."),14,DriveUi.MUTED));
+        }
+        ui.action(card,"Taxometer öffnen",DriveUi.GREEN,a::openTaxometer);
         LinearLayout buttons=ui.row();
         ui.add(card,buttons);
         for(int step:new int[]{-1,1}){
@@ -86,7 +91,10 @@ final class Logbook {
             LinearLayout row=ui.card(box,title,DriveUi.TEXT);
             if(!t.optString("note","").isEmpty())ui.add(row,ui.text(t.optString("note"),14,DriveUi.TEXT));
             if(t.optInt("linked")>0)ui.add(row,ui.text("Tankbelege · "+t.optInt("linked"),14,DriveUi.GREEN));
-            ui.add(row,ui.text(rate.estimate(len),14,DriveUi.MUTED));
+            ui.add(row,ui.title(costs.trip(len),20,DriveUi.GREEN));
+            if(Double.isFinite(costs.fuel))
+                ui.add(row,ui.text(fmt("Davon Sprit  ·  %.2f l  ·  ",len*costs.litres100/100)+CarCosts.euros(len*costs.fuel,2),14,DriveUi.MUTED));
+            else ui.add(row,ui.text("Sprit fehlt · Verbrauch oder Preis ergänzen",14,DriveUi.AMBER));
             ui.action(row,(purpose.isEmpty()?"Offen":purpose)+" · Fahrt ansehen",DriveUi.VIOLET,()->{
                 if(!a.settingsAllowed())return;
                 String[] choices={"Strecke, Sensoren und Teilen","Privat","Dienst","Zuordnung entfernen","Notiz bearbeiten","Mit nächster Fahrt verbinden","Arbeitsweg","Tankbelege zuordnen","OBD-Auswertung und CSV"};

@@ -76,7 +76,7 @@ final class Taxometer {
                 if(!live && lastLive)previous=db.sum("SELECT meters FROM trips WHERE vehicle_id=? AND ended IS NOT NULL AND meters>0 ORDER BY ended DESC LIMIT 1",vehicle);
                 double km=(live?DriveService.tripMeters:previous)/1000;
                 String label=live?"Aktuell":"Letzte Fahrt";
-                DriveUi.updateText(trip,km>0 || live?label+fmt("  ·  %,.1f km  ·  ",km)+euros(km*c.total,2):"Noch keine Fahrt");
+                DriveUi.updateText(trip,km>0 || live?label+fmt("  ·  %,.1f km\n",km)+c.trip(km):"Noch keine Fahrt");
                 lastLive=live;
                 if(trip.isAttachedToWindow())trip.postDelayed(this,1000);
             }
@@ -91,6 +91,8 @@ final class Taxometer {
         item(detail,"Sonstiger Service",c.service,AMBER);
         item(detail,"Weitere Wartung",c.repairs,AMBER);
         item(detail,"Fixkosten",c.fixed,VIOLET);
+        if(Double.isFinite(c.fixed))ui.add(detail,ui.text(fmt("%,.0f km/Jahr",c.annualKm)+
+                (c.estimatedKm?" · aus Fahrten hochgerechnet":" · eigene Angabe"),13,MUTED));
         item(detail,"Laufende Kosten",c.running,TEXT);
         item(detail,"Wertverlust",c.loss,GREEN);
         if(c.partial)ui.add(detail,ui.text("Positionen mit – fehlen in der Summe.",14,MUTED));
@@ -98,8 +100,9 @@ final class Taxometer {
         row(basis,"Seit dem Kauf",Double.isFinite(c.distance)?fmt("%,.0f km",c.distance):"–",TEXT);
         if(!db.calibrated())ui.add(basis,ui.text("Für die Strecke seit Kauf den Kilometerstand im Fahrzeugprofil kalibrieren.",14,AMBER));
         row(basis,c.bookConsumption?"Ø aus Tankbuch":"Ø aus Eingabe",c.litres100>0?fmt("%.2f l/100 km",c.litres100):"–",TEXT);
-        row(basis,c.bookPrice?"Tankbuchpreis":"Ersatzpreis",c.litrePrice>0?euros(c.litrePrice,3)+" / l":"–",TEXT);
-        ui.add(basis,ui.text("Die Fahrtkosten verwenden den heutigen Kilometersatz. Änderungen wirken auch auf die Schätzung der letzten Fahrt.",14,MUTED));
+        row(basis,c.bookPrice?"Ø "+c.prices.label():"Ersatzpreis",c.litrePrice>0?euros(c.litrePrice,3)+" / l":"–",TEXT);
+        if(!(c.litres100>0))ui.add(basis,ui.text("Für die Spritkosten fehlt der Verbrauch. Trage den Wert vom Bordcomputer ein oder erfasse zwei Volltankungen mit Kilometerstand.",14,AMBER));
+        ui.add(basis,ui.text("Alle Fahrten werden mit deinem aktuellen Kilometersatz geschätzt.",14,MUTED));
         ui.action(basis,"Tankbuch öffnen",BLUE,a::openTankBook);
         return box;
     }
@@ -138,8 +141,30 @@ final class Taxometer {
         field(service,saved,"repairs","Weitere Wartung seit Kauf in €","Reparaturen, Reifen …");
         ui.add(service,ui.text("Öl und Service getrennt angeben. Bereits eingerechnete Arbeiten bei der weiteren Wartung weglassen. Garage-Ausgaben werden nicht automatisch addiert.",14,MUTED));
         LinearLayout fixed=ui.card(box,"Fixkosten pro Jahr",VIOLET);
+        ui.add(fixed,ui.text("Versicherung, Steuer und Vignette zusammen. Die App teilt den Jahresbetrag durch deine Jahreskilometer.",14,MUTED));
         pair(fixed,saved,"annual","Betrag in €","annualKm","km pro Jahr");
-        ui.add(fixed,ui.text("Zum Beispiel Versicherung, Steuer und Vignette zusammen.",14,MUTED));
+        double estimate=CarCosts.annualEstimate(db,System.currentTimeMillis());
+        fields.get("annualKm").setHint("Automatisch");
+        ui.add(fixed,ui.text(estimate>0?fmt("Leer lassen für die Hochrechnung aus den aufgezeichneten Fahrten der letzten 365 Tage · derzeit %,.0f km/Jahr.",estimate):
+                "Jahreskilometer sind optional. Nach 30 Tagen kann die App deine Fahrten hochrechnen. Bis dahin bleibt der Anteil bei leerem Feld offen.",14,MUTED));
+        TextView split=ui.title("",16,VIOLET);
+        ui.add(fixed,split);
+        android.text.TextWatcher preview=new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+            public void afterTextChanged(android.text.Editable s){
+                split.setText("");
+                try{
+                    double amount=CarCosts.parse(fields.get("annual").getText().toString(),false);
+                    double km=CarCosts.parse(fields.get("annualKm").getText().toString(),false);
+                    if(Double.isNaN(km))km=estimate;
+                    if(amount>=0 && km>0)split.setText(fmt("%,.2f € ÷ %,.0f km = %.2f Cent/km",amount,km,100*amount/km));
+                }catch(NumberFormatException ignored){}
+            }
+        };
+        fields.get("annual").addTextChangedListener(preview);
+        fields.get("annualKm").addTextChangedListener(preview);
+        preview.afterTextChanged(null);
         LinearLayout fuel=ui.card(box,"Kraftstoff",BLUE);
         ui.add(fuel,ui.text("Zwei Volltankungen mit Kilometerstand liefern den Verbrauch. Ohne Tankbuchschnitt verwendet die App zuerst die Verbrauchsangabe aus dem Tankdialog. Für den Literpreis zählt der nach Litern gewichtete Belegpreis.",14,MUTED));
         field(fuel,saved,"consumption","Ersatzverbrauch in l/100 km","Nur bei fehlendem Verbrauch");
@@ -180,7 +205,7 @@ final class Taxometer {
             }
         }
         for(String key:new String[]{"oil","service","annual"}){
-            if(data.has(key) && !data.has(key+"Km"))return invalid(key+"Km","Zugehörige Kilometer eingeben");
+            if(!key.equals("annual") && data.has(key) && !data.has(key+"Km"))return invalid(key+"Km","Zugehörige Kilometer eingeben");
             if(!data.has(key) && data.has(key+"Km"))return invalid(key,"Zugehörigen Betrag eingeben");
         }
         if(db.calibrated() && data.optDouble("start")>db.odo())return invalid("start","Höher als der aktuelle Kilometerstand");

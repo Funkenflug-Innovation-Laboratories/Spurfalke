@@ -295,6 +295,10 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
     }
 
     synchronized boolean fuel(long j, double d, double d2, double d3, double d4, String str, boolean z, String str2) {
+        return fuel(j,d,d2,d3,d4,str,z,str2,0);
+    }
+    synchronized boolean fuel(long j, double d, double d2, double d3, double d4, String str, boolean z, String str2,int kind) {
+        if(kind<0 || kind>=FuelArchive.HEATING)throw new IllegalArgumentException();
         android.database.sqlite.SQLiteDatabase writableDatabase = getWritableDatabase();
         writableDatabase.beginTransaction();
         try {
@@ -314,7 +318,8 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
             contentValues.put("station", str);
             contentValues.put("full", Integer.valueOf(z ? 1 : 0));
             contentValues.put("paperless", str2);
-            writableDatabase.insertOrThrow("fuel", null, contentValues);
+            long id=writableDatabase.insertOrThrow("fuel", null, contentValues);
+            if(kind>0)set("grade_"+id+"_"+j,""+kind);
             writableDatabase.setTransactionSuccessful();
             writableDatabase.endTransaction();
             return true;
