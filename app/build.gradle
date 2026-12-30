@@ -27,7 +27,7 @@ android {
             labName: 'Spurfalke ' + edition,
             labIcon: edition=='Motorcycle' ? '@drawable/ic_motorcycle' : edition=='LKW' ? '@drawable/ic_lkw' : '@drawable/ic_drive'
         ]
-        versionName '1.0.2'
+        versionName '1.0.3'
         testInstrumentationRunner 'at.mlautner.morlidrive.SmokeInstrumentation'
     }
     androidResources { noCompress += ['addr','limits'] }

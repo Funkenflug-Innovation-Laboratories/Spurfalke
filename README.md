@@ -2,7 +2,7 @@
 
 Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
 
-## Android CAR 1.0.2 · Build 25
+## Android CAR 1.0.3 · Build 25
 
 Bei älteren Golf-Aufzeichnungen prüft die App, ob die Werte der ersten Lambdasonde zur früheren Umrechnung passen. Nur wenn eine spätere Fahrt desselben Fahrzeugs auch den wiederkehrenden Grenzwert im Messbereich bis 32 bestätigt, rechnet sie diese Werte für die Auswertung nach. Die Originaldaten bleiben bestehen. Die CSV enthält in diesem Fall eine zusätzliche Spalte mit den nachgerechneten Werten.
 
