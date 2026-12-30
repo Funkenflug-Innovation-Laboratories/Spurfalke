@@ -186,7 +186,7 @@ final class ObdClient implements AutoCloseable {
             switch(p){
                 case 0x4F:case 0x50:case 0x51: interval=10000;break;
                 case 0x01:case 0x2F:case 0x5C:case 0x0F:case 0xA6: interval=3000;break;
-                case 0x05:case 0x42:interval=1800;break;
+                case 0x05:case 0x42:case 0x8B:interval=1800;break;
                 default:interval=0;
             }
             return now-at>=interval;
@@ -265,7 +265,10 @@ final class ObdClient implements AutoCloseable {
                 }
             }
             poll.addAll(requested);
-            if(recordExtra || SystemClock.elapsedRealtime()<exploreUntil)cursor=LiveData.extend(poll,supported,cursor);
+            if(recordExtra || SystemClock.elapsedRealtime()<exploreUntil){
+                if(supported!=null && supported.contains(0x8B))poll.add(0x8B);
+                cursor=LiveData.extend(poll,supported,cursor);
+            }
             if(current!=cluster){
                 current=cluster;
                 if(current!=null)current.reconnect();

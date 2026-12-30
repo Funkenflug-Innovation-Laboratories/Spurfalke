@@ -117,8 +117,8 @@ final class Comfort {
         ui.add(comfort,ui.text("Nach Motorstopp oder Trennung vom Ladekabel wird das Cockpit schwarz. Antippen, Motorstart, Bewegung oder Ladestart blenden es wieder ein. Die Android-Sperre bleibt aktiv.",14,DriveUi.MUTED));
         ui.add(box,ui.title("Füllstand",18,DriveUi.GREEN));
         CheckBox cluster="CAR".equals(BuildConfig.EDITION)?option(ui,box,
-                "VW-Kombiinstrument für Tank und Öl lesen","1".equals(db.get(key(db,"vwCluster"),"0"))):null;
-        if(cluster!=null)ui.add(box,ui.text("Nur für passende VW-Profile. Bei fehlenden Standardwerten fragt die App das Kombiinstrument ab. Für Tankprozent ist das Tankvolumen nötig. Unterstützung je nach Fahrzeug und Adapter.",13,DriveUi.MUTED));
+                "VW-Fahrzeugdaten für Tank und Öl lesen","1".equals(db.get(key(db,"vwCluster"),"0"))):null;
+        if(cluster!=null)ui.add(box,ui.text("Nur für passende VW-Profile. Fehlen Standardwerte, liest die App das Kombiinstrument und für den Tank auch das Motorsteuergerät aus. Für Tankprozent die Tankgröße eintragen. Unterstützung je nach Fahrzeug und Adapter.",13,DriveUi.MUTED));
         ui.add(box,ui.text((Edition.OBD?"Ein OBD-Wert hat Vorrang. ":"")+"Ohne Tankgröße und Durchschnitt bleibt deine Angabe als „manuell“ sichtbar. Mit beiden Werten schätzt die App den Rest anhand der gefahrenen Strecke.",14,DriveUi.MUTED));
         EditText start=ui.field(box,"Aktueller Füllstand in %","Leer lässt Startwert unverändert","",8194);
         LinearLayout presets=ui.row();

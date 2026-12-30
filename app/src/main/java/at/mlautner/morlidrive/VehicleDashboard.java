@@ -127,7 +127,7 @@ final class VehicleDashboard {
     private android.widget.Button overview, sensors, customize, profile;
     private long profileId;
     private Cockpit97 tank;
-    private android.widget.TextView raw,details;
+    private android.widget.TextView raw,details,regeneration;
     private GuidanceBar guidance;
     private boolean estimated,manual,calculatedFlow;
     private double fallback;
@@ -207,6 +207,14 @@ final class VehicleDashboard {
             for(int id:ids)visible.add(new Tile(id,false,false));
         }
         grid.removeAllViews();
+        regeneration=null;
+        if(all){
+            regeneration=text("",14,0xff9aebd2);
+            regeneration.setBackground(new DriveUi(activity).panel(0xff10332f,15,0xff2e6856));
+            regeneration.setPadding(dp(10),dp(7),dp(10),dp(7));
+            regeneration.setLineSpacing(dp(2),1);
+            grid.addView(regeneration,-1,-2);
+        }
         meters.clear();
         int width=activity.getResources().getConfiguration().screenWidthDp;
         int count=Math.min(all?4:columns,Math.max(1,(width-12)/151));
@@ -503,6 +511,9 @@ final class VehicleDashboard {
         String count=all?"   ·   "+received+" Messwerte   ·   Verlauf 60 s":"";
         DriveUi.updateText(status,(connected?"●  Verbunden":ObdClient.status)+count);
         if(raw!=null){
+            String report=DriveService.regeneration.details(profileId,now);
+            regeneration.setVisibility(report.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
+            DriveUi.updateText(regeneration,report);
             String extra=ObdDetails.describe(data);
             details.setVisibility(extra.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
             DriveUi.updateText(details,extra);
@@ -626,6 +637,8 @@ final class VehicleDashboard {
                 c.drawArc(arc,150,240,false,ink);
                 double low=signal==null?0:signal.min;
                 double high=signal!=null?signal.max:t.id==GPS?240:t.id==PER_MINUTE?1:t.id==CONSUMPTION?30:t.id==TRIP?500:500000;
+                ObdClient.Snapshot data=ObdClient.latest;
+                if(data!=null && "λ".equals(unitText))high=data.lambdaMax;
                 if(live){
                     ink.setColor(accent);
                     c.drawArc(arc,150,(float)(240*Math.max(0,Math.min(1,(current-low)/(high-low)))),false,ink);

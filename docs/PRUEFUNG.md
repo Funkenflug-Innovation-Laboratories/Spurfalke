@@ -1,5 +1,11 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.2 · Build 8 und 9
+
+Die signierten Updates auf dem Galaxy A71 haben die OBD-Verbindung wiederhergestellt. Die Statuskarte in den Live-Sensoren zeigte den inaktiven DPF und den fehlenden Status des NOₓ-Speicherkats getrennt. Beim Anfahren wechselte das DPF-Signal auf aktiv. Der Ölwert blieb verfügbar. Keine der fünf kurzen VW-Tankabfragen lieferte einen gültigen Füllstand. Auch die Antwort auf 22 22B0 ergab noch keinen verwertbaren Wert.
+
+Für Build 8 bestanden 155, für Build 9 alle 158 lokalen Tests. Sie decken unter anderem den zeitlichen Ablauf der Regeneration, abweichende Adressen, abgelehnte Leseabfragen und die getrennte Auswertung von Lambda und Spannung ab. Die separaten Java-Tests bestanden. Android Lint meldete 0 Fehler und 86 Warnungen.
+
 ## Android CAR 1.0.2 · Build 7
 
 Auf dem Galaxy A71 blieb die laufende Fahrt beim Update erhalten. In der Zwischenansicht hatten mehr als 99 % der GPS-Punkte ab 3 km/h mindestens einen OBD-Wert. Das ist eine Stichprobe. Während des Neustarts können sowohl GPS- als auch OBD-Punkte fehlen.

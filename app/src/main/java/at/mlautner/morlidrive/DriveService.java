@@ -24,6 +24,7 @@ public final class DriveService extends android.app.Service implements android.l
     private final java.util.ArrayList<TripEngine.Fix> pre = new java.util.ArrayList<>();
     private long lastValid = -1, nextUpload;
     static final SensorHistory history=new SensorHistory();
+    static final Regeneration regeneration=new Regeneration();
     private final Runnable collect=new Runnable(){
         @Override public void run(){
             long now=android.os.SystemClock.elapsedRealtime();
@@ -42,7 +43,10 @@ public final class DriveService extends android.app.Service implements android.l
             }
             ObdClient.Snapshot data=ObdClient.latest;
             if(data!=null && !data.adapter.equals(store.obdMac()))data=null;
-            if(Edition.OBD)history.collect(vehicle,now,data,latest,tripMeters);
+            if(Edition.OBD){
+                history.collect(vehicle,now,data,latest,tripMeters);
+                regeneration.collect(store,vehicle,now,data);
+            }
             handler.postDelayed(this,1000-now%1000);
         }
     };
@@ -145,7 +149,7 @@ public final class DriveService extends android.app.Service implements android.l
         observedVehicle=vehicle;
         trip=-1;driving=false;tripMeters=0;
         engine=new TripEngine();
-        pre.clear();trail.clear();history.clear();
+        pre.clear();trail.clear();history.clear();regeneration.clear();
     }
     void onSpeed(long at,double speed){
         long age=android.os.SystemClock.elapsedRealtime()-at;
@@ -267,6 +271,8 @@ public final class DriveService extends android.app.Service implements android.l
                 (live.values.containsKey(p)?fresh:rawOnly).add(String.format(java.util.Locale.ROOT,"%02X",p));
             }
             out.println("Mode01 supported="+(reported==null?"?":reported.size())+" decoded="+fresh+" raw="+rawOnly);
+            long now=android.os.SystemClock.elapsedRealtime();
+            out.println("Regeneration dpf="+regeneration.dpf.current(now)+" nox="+regeneration.cat.current(now));
             out.println("VW="+live.clusterStatus+" flow="+(live.estimatedFlow()?"estimated":Double.isFinite(live.get(94))?"direct":"missing")
                     +" recording="+driving+" sampleSeconds="+history.seconds(12));
         }
@@ -284,6 +290,7 @@ public final class DriveService extends android.app.Service implements android.l
 
     @Override // android.app.Service
     public void onDestroy() {
+        regeneration.clear();
         obdGeneration++;
         ObdClient obdClient = this.obd;
         if (obdClient != null) {

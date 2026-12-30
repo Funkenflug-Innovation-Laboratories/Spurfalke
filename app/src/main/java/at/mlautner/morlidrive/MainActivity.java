@@ -391,6 +391,12 @@ public final class MainActivity extends android.app.Activity {
         device.addView(new PhoneBattery(this),-1,dp(19));
         add(header,device,68,-1,0);
 
+        regenerationBar=ui.title("",14,0xff9aebd2);
+        regenerationBar.setBackground(ui.panel(0xff10332f,10,0xff2e6856));
+        regenerationBar.setGravity(Gravity.CENTER);
+        regenerationBar.setPadding(dp(6),dp(4),dp(6),dp(4));
+        regenerationBar.setVisibility(View.GONE);
+        root.addView(regenerationBar,-1,-2);
         extraMetrics=ui.text("",13,DriveUi.BLUE);
         extraMetrics.setGravity(Gravity.CENTER);
         extraMetrics.setPadding(0,0,0,dp(4));
@@ -538,7 +544,7 @@ public final class MainActivity extends android.app.Activity {
         return value;
     }
 
-    private TextView extraMetrics;
+    private TextView extraMetrics,regenerationBar;
     private boolean offered;
     private void offerRoute(){
         if(offered || RouteOverlay.active!=null || NavTools.saved(this)==null || !driveShown || !introSeen() || !hasGps())return;
@@ -1644,6 +1650,9 @@ public final class MainActivity extends android.app.Activity {
             fuelLevel.setVisibility(View.VISIBLE);
             ((View)heat.getParent()).setVisibility(View.VISIBLE);
             String extras=NavTools.metrics(this,zFresh?fix:null,live?snapshot:null,!speed.dual);
+            String regeneration=live?DriveService.regeneration.banner(cockpitVehicle,SystemClock.elapsedRealtime()):"";
+            DriveUi.updateText(regenerationBar,regeneration);
+            regenerationBar.setVisibility(regeneration.isEmpty()?View.GONE:View.VISIBLE);
             extraMetrics.setVisibility(extras.isEmpty()?View.GONE:View.VISIBLE);
             DriveUi.updateText(extraMetrics,extras);
             if (android.os.SystemClock.elapsedRealtime() - this.lastWarningCheck > 5000) {

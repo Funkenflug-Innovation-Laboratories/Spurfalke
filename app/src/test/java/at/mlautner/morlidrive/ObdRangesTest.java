@@ -22,9 +22,9 @@ public class ObdRangesTest {
         assertEquals("",ObdDetails.detail(0x78,"071231100612C20000AA11"));
         assertEquals("",ObdDetails.detail(0x77,"0102030405 / 0203040506"));
         assertEquals("",ObdDetails.detail(0x67,"01FF00"));
-        assertEquals("",ObdDetails.detail(0x8B,"00030000000000"));
-        assertEquals("Partikelfilter · Regeneration aktiv",ObdDetails.detail(0x8B,"01030000000000AAAAAAAA"));
-        assertEquals("Partikelfilter · Regeneration inaktiv",ObdDetails.detail(0x8B,"01000000000000"));
+        assertEquals(Regeneration.UNSUPPORTED,Regeneration.state("00030000000000",1));
+        assertEquals(Regeneration.ACTIVE,Regeneration.state("01030000000000AAAAAAAA",1));
+        assertEquals(Regeneration.INACTIVE,Regeneration.state("01000000000000",1));
         assertEquals("Lambda-Messbereich · 0 bis 32",ObdDetails.detail(0x4F,"20000000"));
         assertEquals("Lambdasonden · 2 gemeldet",ObdDetails.detail(0x13,"03"));
         assertEquals("OBD-Prüfungen · 8 aktiviert",ObdDetails.detail(0x41,"000EEBEB"));
@@ -58,8 +58,65 @@ public class ObdRangesTest {
             assertNull(c.tank);
         }
         sent.clear();
-        c.poll(link,85000,true,false);
-        assertTrue(sent.isEmpty());
+        c.poll(cmd->{
+            if(!cmd.equals("22F42F"))return link.send(cmd);
+            sent.add(cmd);
+            return "7E8 04 62 F4 2F 80 AA AA AA";
+        },85000,true,true);
+        assertEquals(List.of("ATSH7E0","ATCRA7E8","22F42F","ATSH7DF","ATCRA"),sent);
+        assertEquals(100*128/255d,c.tank.value,.0001);
+        sent.clear();
+        c.poll(link,86000,true,true);
+        assertEquals(List.of("ATSH714","ATCRA77E","22202F","ATSH7DF","ATCRA"),sent);
+    }
+
+    @Test public void engineVolumeAndExtendedDashboard()throws Exception{
+        String packet="02F\r0:6222B0000000\r1:00000000000000\r2:00000000000000\r"+
+                "3:00000000000000\r4:00000000000000\r5:00000000000000\r6:0000000000FA";
+        assertEquals(250,VwCluster.dashVolume(packet));
+        assertEquals(-1,VwCluster.dashVolume(packet.replace("3:","4:")));
+        assertEquals(-1,VwCluster.dashVolume(packet.substring(0,packet.length()-2)));
+        assertEquals(-1,VwCluster.dashVolume(packet.replace("6222B0","6222B1")));
+        for(String target:List.of("2214B4","2224FC","2222B0")){
+            VwCluster c=new VwCluster(1,50);
+            VwCluster.Link link=cmd->{
+                if(cmd.equals("ATDPN"))return "6";
+                if(cmd.startsWith("AT"))return "OK";
+                if(!cmd.equals(target))return "7F2231";
+                return cmd.equals("2214B4")?"6214B409C4":cmd.equals("2224FC")?"6224FC00FA":packet;
+            };
+            for(int i=0;i<5;i++)c.poll(link,1500*i,true,false);
+            assertEquals(50,c.tank.value,0);
+        }
+    }
+    @Test public void engineRejectsWrongAddressBadLengthAndDeniedAccess()throws Exception{
+        for(String invalid:List.of("77E 04 62 F4 2F 80","62F42F80FF","7F2233","NO DATA")){
+            VwCluster c=new VwCluster(1,50);
+            List<String> sent=new ArrayList<>();
+            VwCluster.Link link=cmd->{
+                sent.add(cmd);
+                if(cmd.equals("ATDPN"))return "6";
+                if(cmd.startsWith("AT"))return "OK";
+                return cmd.equals("22F42F")?invalid:"7F2231";
+            };
+            c.poll(link,0,true,false);
+            c.poll(link,1600,true,false);
+            c.poll(link,3600,true,false);
+            assertNull(c.tank);
+            assertFalse(sent.contains("2214B4"));
+            assertEquals(List.of("ATSH7DF","ATCRA"),sent.subList(sent.size()-2,sent.size()));
+        }
+    }
+    @Test public void lambdaUsesRatioBytesIndependentlyOfVoltage(){
+        for(int p:new int[]{0x24,0x25}){
+            ObdCodec.Signal s=ObdCodec.find(p);
+            assertEquals("λ",s.unit);
+            assertFalse(s.name.contains("(V)"));
+            String header="41"+Integer.toHexString(p);
+            assertEquals(1,ObdCodec.decode(header+"80000000",p),0);
+            assertEquals(1,ObdCodec.decode(header+"8000ABCD",p),0);
+        }
+        assertEquals("V",ObdCodec.find(0x14).unit);
     }
     @Test public void delayedGpsUsesOnlyTheEarlierValidReading(){
         ObdClient.Readings r=new ObdClient.Readings();

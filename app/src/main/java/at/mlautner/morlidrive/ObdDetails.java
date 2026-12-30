@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /** Multi-value Mode 01 replies. Keep individual fields out of the scalar PID columns. */
 final class ObdDetails {
-    private static final int[] CHANNELS={0x8B,0x78,0x79,0x77,0x67,0x13,0x41,0x4F};
+    private static final int[] CHANNELS={0x78,0x79,0x77,0x67,0x13,0x41,0x4F};
 
     static String describe(ObdClient.Snapshot data){
         if(data==null)return "";
@@ -38,9 +38,6 @@ final class ObdDetails {
                 return "OBD-Prüfungen · "+enabled+" aktiviert";
             case 0x4F:
                 return hex.length()==8?"Lambda-Messbereich · 0 bis "+(flags==0?2:flags):"";
-            case 0x8B:
-                if(!complete(hex,7) || (flags&1)==0)return "";
-                return "Partikelfilter · Regeneration "+((octet(hex,1)&1)!=0?"aktiv":"inaktiv");
             case 0x67:case 0x77:case 0x78:case 0x79:
                 boolean exhaust=p==0x78 || p==0x79;
                 int sensors=p==0x67?2:4;
@@ -65,7 +62,7 @@ final class ObdDetails {
     }
 
     // Some adapters retain the final ISO-TP padding (6+7 bytes including 41 PID).
-    private static boolean complete(String hex,int bytes){
+    static boolean complete(String hex,int bytes){
         if(hex.length()==2*bytes)return true;
         if(bytes<=5 || hex.length()!=22)return false;
         String pad=hex.substring(2*bytes);
