@@ -18,17 +18,28 @@ final class SensorReport {
         }
     }
 
-    // Only the time and OBD channels leave the database. Keep gaps empty.
+    static final class Summary {
+        int points,withData,moving,movingWithData;
+        boolean ongoing;
+        final Stat[] stats=new Stat[Telemetry.KEYS.length];
+    }
+
     static Stat[] read(Store db,String vehicle,String trip,Writer out)throws IOException{
-        Stat[] stats=new Stat[Telemetry.KEYS.length];
+        return summarize(db,vehicle,trip,out).stats;
+    }
+
+    // The local preview can include the current trip. Export only a completed trip.
+    static Summary summarize(Store db,String vehicle,String trip,Writer out)throws IOException{
+        Summary summary=new Summary();
+        Stat[] stats=summary.stats;
         StringBuilder cols=new StringBuilder("p.time");
         for(int i=0;i<stats.length;i++){
             stats[i]=new Stat();
             cols.append(",s.").append(Telemetry.KEYS[i]);
         }
-        try(Cursor c=db.getReadableDatabase().rawQuery("SELECT "+cols+
+        try(Cursor c=db.getReadableDatabase().rawQuery("SELECT "+cols+",t.ended,p.kmh"+
                 " FROM trips t JOIN points p ON t.id=p.trip LEFT JOIN samples s ON s.point=p.id"+
-                " WHERE t.vehicle_id=? AND t.id=? AND t.ended IS NOT NULL ORDER BY p.time,p.id",
+                " WHERE t.vehicle_id=? AND t.id=?"+(out==null?"":" AND t.ended IS NOT NULL")+" ORDER BY p.time,p.id",
                 new String[]{vehicle,trip})){
             if(out!=null){
                 if(c.getCount()==0)throw new IOException();
@@ -42,42 +53,55 @@ final class SensorReport {
             java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.ROOT);
             fmt.setTimeZone(TimeZone.getTimeZone("UTC"));
             while(c.moveToNext()){
+                summary.points++;
+                summary.ongoing=c.isNull(stats.length+1);
+                boolean valid=false;
                 if(out!=null)out.write(fmt.format(new Date(c.getLong(0))));
                 for(int i=0;i<stats.length;i++){
                     if(out!=null)out.write(';');
                     if(c.isNull(i+1))continue;
                     double v=c.getDouble(i+1);
                     stats[i].add(v);
+                    if(Double.isFinite(v))valid=true;
                     if(out!=null && Double.isFinite(v))out.write(Double.toString(v).replace('.',','));
+                }
+                if(valid)summary.withData++;
+                if(c.getDouble(stats.length+2)>=3){
+                    summary.moving++;
+                    if(valid)summary.movingWithData++;
                 }
                 if(out!=null)out.write("\r\n");
             }
         }
-        return stats;
+        return summary;
     }
 
     static void show(MainActivity a,String vehicle,String trip,String title){
         new Thread(()->{
             try(Store db=new Store(a.getApplicationContext())){
-                Stat[] stats=read(db,vehicle,trip,null);
+                Summary summary=summarize(db,vehicle,trip,null);
+                Stat[] stats=summary.stats;
                 a.runOnUiThread(()->{
                     if(a.isFinishing() || a.isDestroyed() || !a.settingsAllowed())return;
                     DriveUi ui=new DriveUi(a);
                     LinearLayout box=ui.column();
-                    ui.add(box,ui.text(title+"\nMittel pro GPS-Punkt mit gültigem Messwert. Lücken zählen nicht als null.",14,DriveUi.MUTED));
-                    boolean any=false;
+                    int channels=0;
+                    for(Stat s:stats)if(s.n>0)channels++;
+                    ui.add(box,ui.text(title+"\n"+channels+" Messgrößen · "+summary.withData+" von "+summary.points+" GPS-Punkten mit OBD-Daten.",14,DriveUi.MUTED));
+                    if(summary.moving>0)ui.add(box,ui.text("Ab 3 km/h laut GPS · "+summary.movingWithData+" von "+summary.moving+" Punkten mit OBD-Daten",15,DriveUi.GREEN));
+                    ui.add(box,ui.text("Mittelwerte je GPS-Punkt. Lücken zählen nicht als null.",14,DriveUi.MUTED));
+                    if(summary.ongoing)ui.add(box,ui.text("Fahrt läuft · Zwischenstand beim Öffnen. CSV nach Fahrtende verfügbar.",14,DriveUi.BLUE));
                     for(int i=0;i<stats.length;i++){
                         Stat r=stats[i];
                         if(r.n==0)continue;
-                        any=true;
                         ObdCodec.Signal sig=ObdCodec.find(Telemetry.PIDS[i]);
                         LinearLayout card=ui.card(box,sig.name,DriveUi.TEXT);
                         String f="%."+Math.max(1,sig.decimals)+"f";
                         ui.add(card,ui.title(Logbook.fmt("Ø "+f+" "+sig.unit.replace("%","%%"),r.sum/r.n),20,DriveUi.BLUE));
                         ui.add(card,ui.text(Logbook.fmt("Min "+f+"   ·   Max "+f+"\n%d Punkte",r.min,r.max,r.n),14,DriveUi.MUTED));
                     }
-                    if(!any)ui.add(box,ui.text("Keine OBD-Werte für diese Fahrt. Aufzeichnung unter Sensoren und Fahrzeug prüfen.",16,DriveUi.TEXT));
-                    else ui.action(box,"CSV speichern · ohne Positionen",DriveUi.GREEN,()->{
+                    if(channels==0)ui.add(box,ui.text("Keine OBD-Werte für diese Fahrt. Aufzeichnung unter Sensoren und Fahrzeug prüfen.",16,DriveUi.TEXT));
+                    else if(!summary.ongoing)ui.action(box,"CSV speichern · ohne Positionen",DriveUi.GREEN,()->{
                         a.sensorExport=new String[]{vehicle,trip};
                         a.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                                 .setType("text/csv").putExtra(Intent.EXTRA_TITLE,"Spurfalke-OBD-"+trip+".csv"),SAVE);

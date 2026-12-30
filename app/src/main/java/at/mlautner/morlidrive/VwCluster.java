@@ -12,6 +12,20 @@ final class VwCluster {
     private boolean checked,unavailable;
     private long nextTank,nextOil;
     Reading tank,oil;
+    private String problem="",fuelState="",oilState="";
+
+    String status(){
+        if(!problem.isEmpty())return problem;
+        if(fuelState.isEmpty() && oilState.isEmpty())return "";
+        return "VW · "+fuelState+(!fuelState.isEmpty() && !oilState.isEmpty()?" · ":"")+oilState;
+    }
+
+    private static String missing(String response){
+        String s=response.toUpperCase(Locale.ROOT).replaceAll("\\s","");
+        if(s.contains("NODATA"))return "keine Antwort";
+        if(s.contains("7F22"))return "abgelehnt";
+        return "ungültige Antwort";
+    }
 
     VwCluster(long vehicle,double capacity){
         this.vehicle=vehicle;
@@ -44,6 +58,7 @@ final class VwCluster {
     // request before both CAN addresses have been acknowledged by the ELM.
     void reconnect(){
         checked=unavailable=false;
+        problem=fuelState=oilState="";
         tank=oil=null;
         nextTank=nextOil=0;
     }
@@ -57,28 +72,34 @@ final class VwCluster {
         if(!checked){
             checked=true;
             if(!link.send("ATDPN").trim().matches("(?i)A?6")){
+                problem="VW · CAN-Protokoll 6 fehlt";
                 unavailable=true;
                 return;
             }
         }
         if(!ok(link.send("ATSH714"))){
+            problem="VW · Adapter lehnt Adresse ab";
             unavailable=true;
             return;
         }
         boolean filter=false;
         try{
             filter=ok(link.send("ATCRA77E"));
-            if(!filter){unavailable=true;return;}
+            if(!filter){problem="VW · Adapter lehnt Filter ab";unavailable=true;return;}
             if(fuel){
-                int litres=readByte(link.send("222206"),"2206");
+                String answer=link.send("222206");
+                int litres=readByte(answer,"2206");
                 boolean valid=litres>=0 && litres<255 && litres<=capacity;
                 if(valid)tank=new Reading(100.0*litres/capacity,now,litres+" l · VW");
+                fuelState="Tank "+(valid?"gelesen":missing(answer));
                 nextTank=now+(valid?7000:60000);
             }
             if(temp){
-                int degrees=readByte(link.send("22202F"),"202F")-58;
+                String answer=link.send("22202F");
+                int degrees=readByte(answer,"202F")-58;
                 boolean valid=degrees>=-40 && degrees<=180;
                 if(valid)oil=new Reading(degrees,now,"VW-Kombiinstrument");
+                oilState="Öl "+(valid?"gelesen":missing(answer));
                 nextOil=now+(valid?4000:60000);
             }
         }finally{

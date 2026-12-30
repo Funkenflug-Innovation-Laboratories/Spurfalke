@@ -1710,8 +1710,8 @@ public final class MainActivity extends android.app.Activity {
     }
 
     private String obdValue(ObdClient.Snapshot snapshot, int i, String str, int i2) {
-        double d = snapshot.get(i);
-        return Double.isFinite(d) ? fmt(d, i2) + str : "–";
+        double d = snapshot.display(i);
+        return Double.isFinite(d) ? fmt(d, i2) + str + (snapshot.alternative(i)==null?"":" · VW") : "–";
     }
 
     /* JADX INFO: Access modifiers changed from: private */

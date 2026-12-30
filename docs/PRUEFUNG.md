@@ -1,5 +1,15 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.2 · Build 6
+
+Auf dem Galaxy A71 ließ sich die signierte Version von Build 4 über Build 5 auf Build 6 aktualisieren. Fahrzeugprofil, Tankgröße, manueller Startwert und die gespeicherte Fahrt blieben erhalten. Die VW-Leseoption wurde im aktiven Profil eingeschaltet. Bei fehlendem Messwert erscheint der frühere Tankstart nur als Hinweis. Der Verlauf erhält daraus keinen Messpunkt.
+
+Die Auswertung einer unter Build 4 aufgezeichneten Fahrt zeigte vor dem automatischen Fahrtende fälschlich keine OBD-Daten. Nach Fahrtende waren 24 Messgrößen vorhanden. Build 6 zeigte bei derselben Fahrt für alle GPS-Punkte ab 3 km/h mindestens einen OBD-Wert. Einzelne Sensoren haben Lücken. Für Tank, Öl und direkten Verbrauch waren keine Standardwerte gespeichert. Die Prüfung dieses Datensatzes belegt die Auswertung vorhandener Messwerte. Für den Vergleich der neuen Abfrageintervalle ist eine neue Fahrt erforderlich.
+
+In einer neuen Fahrzeugverbindung meldete Build 6 alle 31 angekündigten Datenkanäle. 24 wurden numerisch ausgewertet. Für 13, 41, 4F, 67, 77, 78 und 8B lagen Hexdaten vor. Die Motoröltemperatur kam über das VW-Kombiinstrument. Das Kombiinstrument lehnte die Tankabfrage 22 2206 ab. Die App kennzeichnete den berechneten Verbrauch als Schätzung. Ein unabhängiger Vergleich mit dem Bordcomputer steht aus.
+
+Alle 150 lokalen Tests mit Offline-Daten bestanden ohne Auslassungen. Auch die separaten Java-Tests waren erfolgreich. Android Lint meldete 0 Fehler und 86 Warnungen. Geprüft wurden unter anderem die Vorschau vor Fahrtende, die Beschränkung des CSV-Exports auf abgeschlossene Fahrten, unterschiedlich skalierte Messwerte aus 01 4F und 01 50, der Umgang mit fehlenden und widersprüchlichen Antworten sowie zeitversetzte GPS- und OBD-Daten. Die Dieselannahme bei gemeldeter Selbstzündung wird ausschließlich zur gekennzeichneten Verbrauchsschätzung verwendet.
+
 ## Android CAR 1.0.1 · Build 4
 
 Auf dem Galaxy A71 wurde das signierte Update von 1.0.0 Build 2 über Build 3 auf Build 4 installiert. Das vorhandene Profil und die Tankdaten blieben erhalten. Im Stand öffnete das Vollbild in Build 3 bei bereits verfügbarem GPS-Punkt zunächst die Mitte des Kartenpakets. Build 4 öffnete die richtige Umgebung mit passender Zoomstufe ohne zusätzlichen Tastendruck.

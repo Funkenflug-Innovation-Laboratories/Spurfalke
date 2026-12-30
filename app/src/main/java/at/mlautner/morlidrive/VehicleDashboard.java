@@ -485,7 +485,7 @@ final class VehicleDashboard {
         calculatedFlow=data!=null && data.estimatedFlow();
         fallback=estimated?tank.estimate():Double.NaN;
         manual=estimated && !Double.isFinite(fallback) && Double.isFinite(tank.manualPercent);
-        if(manual)fallback=tank.manualPercent;
+        // A start marker is not a measured level. Keep it out of the live graph.
         int received=0;
         for(Meter m:meters){
             double v=value(m.t.id);
@@ -498,6 +498,8 @@ final class VehicleDashboard {
         DriveUi.updateText(status,(connected?"●  Verbunden":ObdClient.status)+count);
         if(raw!=null){
             StringBuilder rows=new StringBuilder("OBD-Rohdaten · Modus 01");
+            if(data!=null && !data.clusterStatus.isEmpty())rows.append("\n").append(data.clusterStatus);
+            if(data!=null && data.dieselEstimate && calculatedFlow)rows.append("\nVerbrauch geschätzt · Diesel angenommen (Selbstzünder)");
             if(displayed!=null || data!=null){
                 java.util.Set<Integer> ids=new java.util.TreeSet<>(displayed!=null?displayed:data.raw.keySet());
                 if(data!=null)ids.addAll(data.raw.keySet());
@@ -506,6 +508,8 @@ final class VehicleDashboard {
                     rows.append(String.format(java.util.Locale.ROOT,"\n%02X  ",p));
                     ObdCodec.Signal signal=ObdCodec.find(p);
                     if(signal!=null)rows.append(signal.name).append("  ");
+                    if(p==0x4F)rows.append("Bereich λ / Druck  ");
+                    if(p==0x50)rows.append("Bereich Luftmasse  ");
                     rows.append(hex==null?"–":hex);
                 }
             }
@@ -573,17 +577,18 @@ final class VehicleDashboard {
         }
         void refresh(long sec,double v){
             current=v;
-            series.add(sec,v);
+            if(t.id!=47 || !estimated)series.add(sec,v);
             boolean approx=t.id==47 && estimated && !manual ||
                     calculatedFlow && (t.id==94 || t.id==PER_MINUTE || t.id==CONSUMPTION);
             reading=(approx && Double.isFinite(v)?"≈ ":"")+format(v);
             range=Double.isFinite(series.min())?"Min "+format(series.min())+"   Max "+format(series.max()):"";
-            if(t.id==47 && manual)range="Manuell eingetragen";
             ObdClient.Snapshot data=ObdClient.latest;
             VwCluster.Reading cluster=data==null?null:data.alternative(t.id);
             if(cluster!=null)range=cluster.label;
+            if(approx && t.id!=47 && data!=null && data.dieselEstimate)range="Diesel angenommen";
             if(!Double.isFinite(v) && (t.id==47 || t.id==92 || t.id==94 || t.id==PER_MINUTE)){
                 range=t.id==47?"Antippen zum Einstellen":ObdClient.latest==null?"Warte auf OBD":"Kein OBD-Wert";
+                if(t.id==47 && manual)range=tank.fuel(null);
             }
             setContentDescription(title+", "+(Double.isFinite(v)?reading+" "+unitText:"kein Messwert")+", "+range);
             invalidate();

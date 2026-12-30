@@ -197,11 +197,12 @@ public final class DriveService extends android.app.Service implements android.l
             latest = fix;
             this.lastValid = android.os.SystemClock.elapsedRealtime();
             status = "GPS ±" + Math.round(fix.accuracy) + " m";
-            boolean recording=Edition.OBD && (engine.navigating || engine.active || fix.kmh>=8) && Telemetry.enabled(store);
-            if(recording)fix.sensors=Telemetry.sample(ObdClient.latest,fix.mono);
             boolean z = this.engine.active;
             ObdClient.Snapshot data=ObdClient.latest;
-            boolean stopped=obd!=null && data!=null && data.stopped() && obdMac.equals(data.adapter) && obdMac.equals(store.obdMac());
+            if(obd==null || data==null || !obdMac.equals(data.adapter) || !obdMac.equals(store.obdMac()))data=null;
+            boolean recording=Edition.OBD && (engine.navigating || engine.active || fix.kmh>=8) && Telemetry.enabled(store);
+            if(recording)fix.sensors=Telemetry.sample(data,fix.mono);
+            boolean stopped=data!=null && data.stopped();
             TripEngine.Event eventAccept = this.engine.accept(fix,stopped);
             if (!z) {
                 if (this.engine.candidate < 0) {
@@ -257,6 +258,18 @@ public final class DriveService extends android.app.Service implements android.l
 
     @Override protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter out, String[] args) {
         out.println("MorliDrive: gps="+running+" configured="+!store.obdMac().isEmpty()+" obdWorker="+(obd!=null && obd.isRunning())+" status="+ObdClient.status);
+        // Only sensor availability, no measurements, adapter ID, VIN or location.
+        ObdClient.Snapshot live=ObdClient.latest;
+        if(live!=null && args!=null && java.util.Arrays.asList(args).contains("obd-health")){
+            java.util.Set<Integer> reported=ObdClient.supported;
+            java.util.Set<String> fresh=new java.util.TreeSet<>(),rawOnly=new java.util.TreeSet<>();
+            for(int p:live.raw.keySet())if(live.fresh(p)){
+                (live.values.containsKey(p)?fresh:rawOnly).add(String.format(java.util.Locale.ROOT,"%02X",p));
+            }
+            out.println("Mode01 supported="+(reported==null?"?":reported.size())+" decoded="+fresh+" raw="+rawOnly);
+            out.println("VW="+live.clusterStatus+" flow="+(live.estimatedFlow()?"estimated":Double.isFinite(live.get(94))?"direct":"missing")
+                    +" recording="+driving+" sampleSeconds="+history.seconds(12));
+        }
         if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0){
             ObdClient.Snapshot data=ObdClient.latest;
             out.println("Voice: "+NavTools.voiceState+" limit="+SpeedLimits.current(latest,android.os.SystemClock.elapsedRealtime()));

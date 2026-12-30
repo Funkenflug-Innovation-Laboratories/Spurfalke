@@ -155,6 +155,54 @@ public final class ObdCodec {
     public static double decode(String response,int pid){
         return decodePayloads(payloads(response,pid),pid);
     }
+
+    // ISO 15031-5, configuration PIDs 4F and 50. A zero byte selects the
+    // standard scale. Unknown or conflicting advertised ranges are not zero.
+    static final class Ranges {
+        private int oxygen,pressure,air;
+        Ranges(Set<Integer> supported){
+            if(supported!=null && supported.contains(0x4F))oxygen=pressure=-1;
+            if(supported!=null && supported.contains(0x50))air=-1;
+        }
+        boolean accept(int pid,List<String> data){
+            if(data.isEmpty())return false;
+            String first=data.get(0);
+            for(String hex:data){
+                if(hex.length()!=8 || !hex.equals(first))return false;
+            }
+            int a=Integer.parseInt(first.substring(0,2),16);
+            if(pid==0x4F){
+                oxygen=a;
+                pressure=Integer.parseInt(first.substring(6),16);
+            }else if(pid==0x50)air=a;
+            else return false;
+            return true;
+        }
+        double lambdaMax(){return oxygen==0?2:oxygen;}
+        double decode(List<String> data,int pid){
+            double standard=decodePayloads(data,pid);
+            if(!Double.isFinite(standard))return Double.NaN;
+            if(pid>=0x24 && pid<=0x2B || pid>=0x34 && pid<=0x3B || pid==0x44){
+                if(oxygen<0)return Double.NaN;
+                if(oxygen>0)return standard*32768*oxygen/65535.0;
+            }else if(pid==0x0B){
+                if(pressure<0)return Double.NaN;
+                if(pressure>0)return standard*pressure*10/255.0;
+            }else if(pid==0x10){
+                if(air<0)return Double.NaN;
+                if(air>0)return standard*100*air*10/65535.0;
+            }
+            return standard;
+        }
+    }
+
+    static boolean compressionIgnition(String monitor){
+        if(monitor==null)return false;
+        for(String hex:monitor.split(" / ",-1)){
+            if(!hex.matches("[0-9A-F]{8}") || (Integer.parseInt(hex.substring(2,4),16)&8)==0)return false;
+        }
+        return true;
+    }
     static double decodePayloads(List<String> payloads,int pid){
         Signal s=find(pid);
         if(s==null)return Double.NaN;
