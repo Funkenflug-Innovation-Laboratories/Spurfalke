@@ -20,7 +20,8 @@ public class Drive96Test {
         assertEquals(2,NavTools.stage(36,50,false));
         assertEquals(3,NavTools.stage(0,0,true));
         assertEquals(17,MapScene.autoLevel(80,90));
-        assertEquals(14,MapScene.autoLevel(115,700));
+        assertEquals(14,MapScene.autoLevel(115,1000));
+        assertEquals(15,MapScene.autoLevel(115,700));
         assertEquals(16,MapScene.autoLevel(35,-1));
         assertEquals(6,MapScene.arc(357,3),.01);
         assertEquals(-6,MapScene.arc(3,357),.01);

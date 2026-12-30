@@ -3,7 +3,7 @@ package at.mlautner.morlidrive;
 /* JADX INFO: loaded from: classes.dex */
 final class Store extends android.database.sqlite.SQLiteOpenHelper {
     Store(android.content.Context context) {
-        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 7);
+        super(context, "drive.db", (android.database.sqlite.SQLiteDatabase.CursorFactory) null, 8);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -18,6 +18,7 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         garage(sQLiteDatabase);
         telemetry(sQLiteDatabase);
         extendSamples(sQLiteDatabase);
+        addInjection(sQLiteDatabase);
     }
 
     @Override // android.database.sqlite.SQLiteOpenHelper
@@ -29,6 +30,12 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
         if(i<4 && i2>=4)garage(sQLiteDatabase);
         if(i<5 && i2>=5)telemetry(sQLiteDatabase);
         if(i<6 && i2>=6 || i==6 && i2>=7)extendSamples(sQLiteDatabase);
+        if(i<8 && i2>=8)addInjection(sQLiteDatabase);
+    }
+
+    private void addInjection(android.database.sqlite.SQLiteDatabase db){
+        db.execSQL("ALTER TABLE samples ADD COLUMN vw_injection REAL");
+        db.execSQL("ALTER TABLE samples ADD COLUMN injection_lph REAL");
     }
 
     private void extendSamples(android.database.sqlite.SQLiteDatabase db){
@@ -189,6 +196,8 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
             android.content.ContentValues values=new android.content.ContentValues();
             for(int i=0;i<Math.min(Telemetry.KEYS.length,fix.sensors.length);i++)if(Double.isFinite(fix.sensors[i]))
                 values.put(Telemetry.KEYS[i],fix.sensors[i]);
+            if(Double.isFinite(fix.vwInjection))values.put("vw_injection",fix.vwInjection);
+            if(Double.isFinite(fix.injectionFlow))values.put("injection_lph",fix.injectionFlow);
             if(values.size()>0){
                 values.put("point",id);
                 db.insertOrThrow("samples",null,values);
@@ -295,6 +304,10 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
     }
 
     synchronized boolean fuel(long j, double d, double d2, double d3, double d4, String str, boolean z, String str2) {
+        return fuel(j,d,d2,d3,d4,str,z,str2,0);
+    }
+    synchronized boolean fuel(long j, double d, double d2, double d3, double d4, String str, boolean z, String str2,int kind) {
+        if(kind<0 || kind>=FuelArchive.HEATING)throw new IllegalArgumentException();
         android.database.sqlite.SQLiteDatabase writableDatabase = getWritableDatabase();
         writableDatabase.beginTransaction();
         try {
@@ -314,7 +327,8 @@ final class Store extends android.database.sqlite.SQLiteOpenHelper {
             contentValues.put("station", str);
             contentValues.put("full", Integer.valueOf(z ? 1 : 0));
             contentValues.put("paperless", str2);
-            writableDatabase.insertOrThrow("fuel", null, contentValues);
+            long id=writableDatabase.insertOrThrow("fuel", null, contentValues);
+            if(kind>0)set("grade_"+id+"_"+j,""+kind);
             writableDatabase.setTransactionSuccessful();
             writableDatabase.endTransaction();
             return true;

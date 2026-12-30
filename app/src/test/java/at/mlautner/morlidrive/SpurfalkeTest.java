@@ -14,6 +14,31 @@ import static org.junit.Assert.*;
 @Config(sdk=33)
 public class SpurfalkeTest {
     final Context app=RuntimeEnvironment.getApplication();
+    @Test public void actualTrackIsVisibleAcrossMapsAndBreaksAtGaps(){
+        try(org.robolectric.android.controller.ActivityController<android.app.Activity> controller=
+                    Robolectric.buildActivity(android.app.Activity.class).setup()){
+            android.app.Activity a=controller.get();
+            NavTools.prefs(a).edit().remove("trail").commit();
+            assertTrue(NavTools.showTrail(a));
+            org.mapsforge.map.android.view.MapView map=OfflineBasemap.create(a);
+            try{
+                DriveService.trail.clear();
+                DriveService.trail.add(new TripEngine.Fix(1000,1000,47,15,30,4));
+                DriveService.trail.add(new TripEngine.Fix(2000,2000,47.0001,15,30,4));
+                TrailLayer trace=new RouteOverlay(map).traveled;
+                assertTrue(trace.paths.isVisible());
+                assertEquals(2,trace.paths.layers.size());
+                DriveService.trail.add(new TripEngine.Fix(11000,11000,47.0003,15,30,4));
+                trace.update();trace.update();
+                assertEquals(4,trace.paths.layers.size());
+                NavTools.prefs(a).edit().putBoolean("trail",false).commit();
+                trace.update();assertFalse(trace.paths.isVisible());
+                DriveService.trail.clear();
+                NavTools.prefs(a).edit().putBoolean("trail",true).commit();
+                trace.update();assertTrue(trace.paths.isVisible());assertTrue(trace.paths.layers.isEmpty());
+            }finally{DriveService.trail.clear();map.destroyAll();}
+        }
+    }
     final String vin="WVWZZZAUZEA500001";
     @Test public void toolbarFadesKeepTheSameMapSurface(){
         for(boolean tilted:new boolean[]{false,true}){

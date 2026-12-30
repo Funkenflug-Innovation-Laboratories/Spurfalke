@@ -167,7 +167,7 @@ public class TourTest {
         try(Store db=new Store(RuntimeEnvironment.getApplication())){
             List<TripEngine.Fix> fixes=new ArrayList<>();
             for(int i=0;i<3;i++){
-                TripEngine.Fix fix=new TripEngine.Fix(10000+i,10000+i,47.4321,15.1234,35,3);
+                TripEngine.Fix fix=new TripEngine.Fix(10000+i,10000+i,47.4321,15.1234,i==2?0:35,3);
                 Map<Integer,Double> values=new HashMap<>();
                 Map<Integer,Long> times=new HashMap<>();
                 values.put(92,81.0+i);times.put(92,i==2?1L:10000L);
@@ -175,7 +175,15 @@ public class TourTest {
                 fixes.add(fix);
             }
             String id=""+db.startBuffered(fixes,30);
+            SensorReport.Summary live=SensorReport.summarize(db,db.vehicleArg(),id,null);
+            assertTrue(live.ongoing);
+            assertEquals(3,live.points);
+            assertEquals(2,live.withData);
+            assertEquals(2,live.moving);
+            assertEquals(2,live.movingWithData);
+            assertThrows(java.io.IOException.class,()->SensorReport.read(db,db.vehicleArg(),id,new StringWriter()));
             db.end(Long.parseLong(id),12000);
+            assertFalse(SensorReport.summarize(db,db.vehicleArg(),id,null).ongoing);
             StringWriter csv=new StringWriter();
             SensorReport.Stat[] stats=SensorReport.read(db,db.vehicleArg(),id,csv);
             int i=0;while(Telemetry.PIDS[i]!=92)i++;

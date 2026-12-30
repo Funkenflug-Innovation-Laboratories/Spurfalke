@@ -10,6 +10,7 @@ import org.mapsforge.core.model.LatLong;
 
 final class NavTools {
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("navigation_options",0);}
+    static boolean showTrail(Context c){return prefs(c).getBoolean("trail",true);}
     static boolean locked(Context c){
         return prefs(c).getBoolean("standstillOnly",false) && VehicleDashboard.moving();
     }
@@ -27,7 +28,7 @@ final class NavTools {
         LinearLayout box=ui.column();
         SharedPreferences p=prefs(c);
         String[] keys={"voice","zoom","center","roads","obdSpeed","coolant","voltage","autoFull","simpleNight","trail"};
-        String[] labels={"Sprachansagen im Navi und Cockpit","Automatischer Zoom","Automatisch wieder zentrieren","Straßennamen auf der Route","GPS- und OBD-Tempo vergleichen","Kühlmitteltemperatur","Bordspannung","Vollbild bei Fahrtbeginn","Reduzierte Nachtkarte","Gefahrene Spur ohne Zielführung anzeigen"};
+        String[] labels={"Sprachansagen im Navi und Cockpit","Automatischer Zoom","Automatisch wieder zentrieren","Straßennamen auf der Route","GPS- und OBD-Tempo vergleichen","Kühlmitteltemperatur","Bordspannung","Vollbild bei Fahrtbeginn","Reduzierte Nachtkarte","Gefahrene Spur im Cockpit und Navi anzeigen"};
         addLock(c,box);
         for(int i=0;i<keys.length;i++){
             if(!Edition.OBD && i>=4 && i<=6)continue;
@@ -35,7 +36,7 @@ final class NavTools {
             CheckBox b=new CheckBox(c);
             String key=keys[i];
             b.setText(labels[i]);b.setTextColor(DriveUi.TEXT);b.setMinHeight(ui.dp(46));
-            b.setChecked(p.getBoolean(key,i<4));
+            b.setChecked(key.equals("trail")?showTrail(c):p.getBoolean(key,i<4));
             b.setOnCheckedChangeListener((v,value)->p.edit().putBoolean(key,value).apply());
             ui.add(box,b);
             if(i==0){

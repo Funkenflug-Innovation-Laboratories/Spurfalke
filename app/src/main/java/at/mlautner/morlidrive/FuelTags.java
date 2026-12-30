@@ -44,6 +44,13 @@ final class FuelTags {
         return true;
     }
 
+    boolean foreign(JSONObject doc){
+        JSONArray tags=doc.optJSONArray("tags");
+        if(tags==null)return true;
+        for(int i=0;i<tags.length();i++)if(others.contains(tags.optInt(i,-1)))return true;
+        return false;
+    }
+
     boolean accepts(JSONObject doc){
         JSONArray tags=doc.optJSONArray("tags");
         if(id<=0 || tags==null)return false;

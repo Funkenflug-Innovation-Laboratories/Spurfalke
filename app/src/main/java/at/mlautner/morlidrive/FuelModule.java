@@ -8,7 +8,7 @@ final class FuelModule {
     private final java.util.function.BooleanSupplier allowed;
     private final android.content.Context context;
     private final Store db;
-    private int generation;
+    private volatile int generation;
     private final ApiCredentials secrets;
     private final DriveUi ui;
 
@@ -31,6 +31,7 @@ final class FuelModule {
     }
 
     private long reviewVehicle;
+    private int reviewKind;
     private void tagHint(android.widget.LinearLayout box,boolean choose){
         FuelTags tags=new FuelTags(db);
         String vehicle=db.vehicle().optString("name","");
@@ -83,6 +84,7 @@ final class FuelModule {
     void open() {
         deactivate();
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
+        new FuelSummary(activity,db,this).header(linearLayoutColumn);
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Tankbuch", -7872586);
         if(VehicleDashboard.moving())
             ui.add(linearLayoutCard,ui.text("Während der Fahrt nur vom Beifahrersitz aus bedienen.",14,DriveUi.AMBER));
@@ -116,7 +118,9 @@ final class FuelModule {
                 str = " · Paperless";
             }
             DriveUi driveUi3 = this.ui;
-            driveUi3.add(linearLayoutCard2, driveUi3.text(String.format(java.util.Locale.GERMANY, "%.2f l  ·  %.2f €%s", Double.valueOf(jSONObjectOptJSONObject.optDouble("liters")), Double.valueOf(jSONObjectOptJSONObject.optDouble("total")), str), 15, -4996399));
+            driveUi3.add(linearLayoutCard2, driveUi3.text(Logbook.fmt("%.2f l  ·  %.3f €/l  ·  %.2f €%s",
+                    jSONObjectOptJSONObject.optDouble("liters"),jSONObjectOptJSONObject.optDouble("price"),
+                    jSONObjectOptJSONObject.optDouble("total"),str), 15, -4996399));
         }
         this.activity.showFuel("Tanken", linearLayoutColumn, null);
     }
@@ -380,12 +384,40 @@ final class FuelModule {
         }
     }
 
-    private void review(org.json.JSONObject jSONObject) {
+    void archiveReceipt(long id){
+        if(!allowed.getAsBoolean())return;
+        int step=++generation;
+        String scope=FuelArchive.key(db),url=PaperJob.base(db);
+        new Thread(()->{
+            try{
+                org.json.JSONObject receipt=HomeLabApi.receipt(url,secrets.load(url),id);
+                activity.runOnUiThread(()->{
+                    if(!current(step) || !scope.equals(FuelArchive.key(db)) || receipt.optLong("id")!=id
+                            || !allowed.getAsBoolean() || new FuelTags(db).foreign(receipt))return;
+                    String content=receipt.optString("content","");
+                    int kind=FuelArchive.kind(receipt.optString("title")+"\n"+content);
+                    DriveDialog dialog=new DriveDialog(activity);
+                    dialog.setTitle("Beleg · "+FuelArchive.NAMES[kind]);
+                    dialog.setMessage(content.isEmpty()?"Kein Text erkannt":content);
+                    dialog.setNegativeButton("Zurück",null);
+                    if(kind!=0 && kind!=FuelArchive.HEATING && FuelArchive.compatible(kind,FuelArchive.selection(db)) && !db.hasReceipt(""+id)){
+                        dialog.setPositiveButton("Für dieses Fahrzeug prüfen",(d,k)->{
+                            if(current(step) && scope.equals(FuelArchive.key(db)))review(receipt,true);
+                        });
+                    }
+                    dialog.show();
+                });
+            }catch(Exception e){activity.runOnUiThread(()->{if(current(step))activity.toast("Beleg konnte nicht geladen werden");});}
+        },"Tankbeleg").start();
+    }
+
+    private void review(org.json.JSONObject jSONObject){review(jSONObject,false);}
+    private void review(org.json.JSONObject jSONObject,boolean fromArchive) {
         String str;
         if (this.allowed.getAsBoolean()) {
             deactivate();
             reviewVehicle=db.activeVehicle();
-            if(jSONObject!=null && !new FuelTags(db).accepts(jSONObject)){
+            if(jSONObject!=null && (fromArchive?new FuelTags(db).foreign(jSONObject):!new FuelTags(db).accepts(jSONObject))){
                 activity.toast("Fahrzeug-Tags des Belegs prüfen");
                 inbox();
                 return;
@@ -397,7 +429,25 @@ final class FuelModule {
                 return;
             }
             String strOptString = jSONObject == null ? "" : jSONObject.optString("content", "");
+            reviewKind=FuelArchive.selection(db);
             ReceiptParser.Result result = ReceiptParser.parse(strOptString);
+            if(jSONObject!=null){
+                try{
+                    org.json.JSONObject parsed=FuelArchive.parse(jSONObject);
+                    int kind=parsed.optInt("type"),selected=FuelArchive.selection(db);
+                    org.json.JSONObject checked=FuelArchive.edits(db).optJSONObject(string);
+                    if(checked!=null){
+                        kind=checked.optInt("type");
+                        parsed=checked;
+                    }
+                    if(kind>=FuelArchive.HEATING || !FuelArchive.compatible(kind,selected)){
+                        activity.toast("Andere Kraftstoffsorte · Fahrzeug prüfen");open();return;
+                    }
+                    if(kind>0)reviewKind=kind;
+                    if(parsed.has("liters"))result=new ReceiptParser.Result(parsed.optDouble("liters"),
+                            parsed.optDouble("price",parsed.optDouble("total")/parsed.optDouble("liters")),parsed.optDouble("total"),false);
+                }catch(org.json.JSONException ignored){}
+            }
             android.widget.LinearLayout linearLayoutColumn = this.ui.column();
             if (jSONObject != null) {
                 android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, jSONObject.optString("title", "Tankbeleg") + " · #" + string, -7872586);
@@ -425,6 +475,14 @@ final class FuelModule {
                 this.ui.add(linearLayoutCard, textViewText);
             }
             android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Tankdaten", -7872586);
+            android.widget.Button grade=ui.button("Sorte  ·  "+(reviewKind==0?"Auswählen":FuelArchive.NAMES[reviewKind]),DriveUi.GREEN,false,()->{});
+            grade.setOnClickListener(v->new DriveDialog(activity).setTitle("Kraftstoff").setItems(
+                    java.util.Arrays.copyOfRange(FuelArchive.NAMES,3,jSONObject==null?9:8),(dialog,index)->{
+                reviewKind=FuelArchive.GRADES[index];
+                DriveUi.updateText(grade,"Sorte  ·  "+FuelArchive.NAMES[reviewKind]);
+            }).setNegativeButton("Abbrechen",null).show());
+            ui.add(linearLayoutCard2,grade);
+            if(jSONObject==null)ui.add(linearLayoutCard2,ui.text("Heizöl zählt nur in der eigenen Preisübersicht.",13,DriveUi.MUTED));
             String string2 = jSONObject == null ? java.time.LocalDate.now().toString() : jSONObject.optString("created", "");
             DriveUi driveUi3 = this.ui;
             if (string2.length() >= 10) {
@@ -498,7 +556,8 @@ final class FuelModule {
                 final double dNumber3 = value(editText3).isEmpty() ? -1.0d : number(editText3);
                 final double dRound = value(editText4).isEmpty() ? Math.round((dNumber * dNumber2) * 100.0d) / 100.0d : number(editText4);
                 java.time.LocalDate localDate = java.time.LocalDate.parse(value(editText5));
-                if (dNumber <= 0.0d || dNumber > 300.0d || dNumber2 <= 0.0d || dNumber2 > 10.0d || dNumber3 < -1.0d || dNumber3 > 3000000.0d || dRound <= 0.0d || dRound > 3000.0d || localDate.isAfter(java.time.LocalDate.now())) {
+                boolean heat=reviewKind==FuelArchive.HEATING;
+                if (dNumber <= 0.0d || dNumber > (heat?50000:300) || dNumber2 <= 0.0d || dNumber2 > 10.0d || dNumber3 < -1.0d || dNumber3 > 3000000.0d || dRound <= 0.0d || dRound > (heat?500000:3000) || localDate.isAfter(java.time.LocalDate.now())) {
                     throw new IllegalArgumentException();
                 }
                 final long jCurrentTimeMillis = localDate.equals(java.time.LocalDate.now()) ? System.currentTimeMillis() : localDate.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
@@ -531,7 +590,14 @@ final class FuelModule {
         if (this.allowed.getAsBoolean()) {
             try {
                 if(reviewVehicle!=db.activeVehicle()){activity.toast("Fahrzeug gewechselt. Beleg erneut prüfen.");open();return;}
-                this.activity.toast(this.db.fuel(j, d, d2, d3, d4, str, z, str2) ? "Tankvorgang gespeichert" : "Beleg bereits übernommen");
+                if(reviewKind==FuelArchive.HEATING){
+                    FuelArchive.heating(db,j,d2,d4);
+                    activity.toast("Heizölpreis gespeichert");open();return;
+                }
+                if(!FuelArchive.compatible(reviewKind,FuelArchive.selection(db))){
+                    activity.toast("Andere Kraftstoffsorte · Fahrzeug prüfen");return;
+                }
+                this.activity.toast(this.db.fuel(j, d, d2, d3, d4, str, z, str2,reviewKind) ? "Tankvorgang gespeichert" : "Beleg bereits übernommen");
                 open();
             } catch (Exception unused) {
                 this.activity.toast("Speichern fehlgeschlagen");

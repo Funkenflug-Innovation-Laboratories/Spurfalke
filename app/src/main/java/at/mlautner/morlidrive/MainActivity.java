@@ -22,6 +22,7 @@ public final class MainActivity extends android.app.Activity {
     }
     private DawarichSettings dawarich;
     private android.view.View drivePage;
+    private boolean wasRecording;
     private boolean driveShown;
     private DriveMap fullMap;
     private GuidanceBar directions, fullDirections;
@@ -290,6 +291,7 @@ public final class MainActivity extends android.app.Activity {
         }else if(layout97!=null)layout97.recalc();
         this.vehicleTitle.setText(vehicleCaption());
         show(MainActivity.Area.DRIVE, this.drivePage, null);
+        ObdFuel.prepare(this,store,drivePage,layout97::recalc);
         refresh();
     }
 
@@ -299,6 +301,11 @@ public final class MainActivity extends android.app.Activity {
 
     void showSettings(String str, android.widget.LinearLayout linearLayout) {
         show(MainActivity.Area.SETTINGS, page(str, -3688961, linearLayout, new MainActivity$$ExternalSyntheticLambda0(this)), new MainActivity$$ExternalSyntheticLambda0(this));
+    }
+
+    void openTaxometer(){
+        Taxometer meter=new Taxometer(this,store);
+        show(Area.DRIVE,page("Taxometer",DriveUi.GREEN,meter.dashboard(),this::openDrive),this::openDrive);
     }
 
     private android.view.View page(String str, int i, android.widget.LinearLayout linearLayout, Runnable runnable) {
@@ -391,6 +398,12 @@ public final class MainActivity extends android.app.Activity {
         device.addView(new PhoneBattery(this),-1,dp(19));
         add(header,device,68,-1,0);
 
+        regenerationBar=ui.title("",14,0xff9aebd2);
+        regenerationBar.setBackground(ui.panel(0xff10332f,10,0xff2e6856));
+        regenerationBar.setGravity(Gravity.CENTER);
+        regenerationBar.setPadding(dp(6),dp(4),dp(6),dp(4));
+        regenerationBar.setVisibility(View.GONE);
+        root.addView(regenerationBar,-1,-2);
         extraMetrics=ui.text("",13,DriveUi.BLUE);
         extraMetrics.setGravity(Gravity.CENTER);
         extraMetrics.setPadding(0,0,0,dp(4));
@@ -499,6 +512,7 @@ public final class MainActivity extends android.app.Activity {
                 case "Parken": icon=R.drawable.ic_park; action=()->mark(name); break;
                 case "Fahrten": icon=R.drawable.ic_history; color=DriveUi.VIOLET; action=this::history; break;
                 case "Fahrzeug": icon=Edition.BIKE?R.drawable.ic_motorcycle:Edition.TRUCK?R.drawable.ic_lkw:R.drawable.ic_car; action=this::showVehicle; break;
+                case "Taxometer": icon=R.drawable.ic_taxometer; color=DriveUi.GREEN; action=this::openTaxometer; break;
                 case "Tanken": continue; // Already pinned in the bottom bar.
                 default: continue;
             }
@@ -538,7 +552,7 @@ public final class MainActivity extends android.app.Activity {
         return value;
     }
 
-    private TextView extraMetrics;
+    private TextView extraMetrics,regenerationBar;
     private boolean offered;
     private void offerRoute(){
         if(offered || RouteOverlay.active!=null || NavTools.saved(this)==null || !driveShown || !introSeen() || !hasGps())return;
@@ -1167,6 +1181,7 @@ public final class MainActivity extends android.app.Activity {
         if(Edition.OBD)panel.action("Modell und Tankvolumen","fin vin erkennung datenbank",()->VehicleCatalog.show(this,store));
         panel.action("Fahrkomfort und virtueller Tank","verbrauch tankstand tageszähler",()->Comfort.show(this,store));
         panel.action("Garage · Wartung und Kosten","service",this::garage);
+        panel.action("Taxometer · Kilometerkosten","kaufpreis wertverlust wartung ölwechsel service fixkosten tank km",()->new Taxometer(this,store).settings());
 
         panel.group("Karte und Navigation",R.drawable.ic_nav,DriveUi.BLUE);
         panel.action("Navigation und Sprachansagen","route stimme tunnel gps",()->NavTools.options(this));
@@ -1621,6 +1636,11 @@ public final class MainActivity extends android.app.Activity {
             return;
         }
         if (this.driveShown) {
+            if(wasRecording && !DriveService.driving){
+                layout97.recalc();
+                ObdFuel.prepare(this,store,drivePage,layout97::recalc);
+            }
+            wasRecording=DriveService.driving;
             TripEngine.Fix fix = DriveService.latest;
             boolean zFresh = fresh();
             speed.refreshSpeed();
@@ -1644,6 +1664,9 @@ public final class MainActivity extends android.app.Activity {
             fuelLevel.setVisibility(View.VISIBLE);
             ((View)heat.getParent()).setVisibility(View.VISIBLE);
             String extras=NavTools.metrics(this,zFresh?fix:null,live?snapshot:null,!speed.dual);
+            String regeneration=live?DriveService.regeneration.banner(cockpitVehicle,SystemClock.elapsedRealtime()):"";
+            DriveUi.updateText(regenerationBar,regeneration);
+            regenerationBar.setVisibility(regeneration.isEmpty()?View.GONE:View.VISIBLE);
             extraMetrics.setVisibility(extras.isEmpty()?View.GONE:View.VISIBLE);
             DriveUi.updateText(extraMetrics,extras);
             if (android.os.SystemClock.elapsedRealtime() - this.lastWarningCheck > 5000) {
@@ -1710,8 +1733,8 @@ public final class MainActivity extends android.app.Activity {
     }
 
     private String obdValue(ObdClient.Snapshot snapshot, int i, String str, int i2) {
-        double d = snapshot.get(i);
-        return Double.isFinite(d) ? fmt(d, i2) + str : "–";
+        double d = snapshot.display(i);
+        return Double.isFinite(d) ? fmt(d, i2) + str + (snapshot.alternative(i)==null?"":" · VW") : "–";
     }
 
     /* JADX INFO: Access modifiers changed from: private */

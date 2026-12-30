@@ -3,6 +3,7 @@ package at.mlautner.morlidrive;
 /* JADX INFO: loaded from: classes.dex */
 public final class DriveService extends android.app.Service implements android.location.LocationListener {
     static final TripTrail trail=new TripTrail();
+    static final ObdFuel.Live fuel=new ObdFuel.Live();
     private final MapMode.Course course = new MapMode.Course();
     static volatile double heading = Double.NaN;
     public static volatile boolean driving = false;
@@ -24,6 +25,7 @@ public final class DriveService extends android.app.Service implements android.l
     private final java.util.ArrayList<TripEngine.Fix> pre = new java.util.ArrayList<>();
     private long lastValid = -1, nextUpload;
     static final SensorHistory history=new SensorHistory();
+    static final Regeneration regeneration=new Regeneration();
     private final Runnable collect=new Runnable(){
         @Override public void run(){
             long now=android.os.SystemClock.elapsedRealtime();
@@ -42,15 +44,28 @@ public final class DriveService extends android.app.Service implements android.l
             }
             ObdClient.Snapshot data=ObdClient.latest;
             if(data!=null && !data.adapter.equals(store.obdMac()))data=null;
-            if(Edition.OBD)history.collect(vehicle,now,data,latest,tripMeters);
+            if(Edition.OBD){
+                history.collect(vehicle,now,data,latest,tripMeters);
+                regeneration.collect(store,vehicle,now,data);
+            }
             handler.postDelayed(this,1000-now%1000);
         }
     };
     private final Runnable watchdog = new Runnable() { // from class: DriveService.1
         @Override // Runnable
         public void run() {
-            if (DriveService.this.lastValid >= 0 && android.os.SystemClock.elapsedRealtime() - DriveService.this.lastValid > 30000) {
+            long now=android.os.SystemClock.elapsedRealtime();
+            if (lastValid >= 0 && now-lastValid > 30000) {
                 DriveService.status = "GPS-Signal fehlt";
+            }
+            engine.navigating=RouteOverlay.active!=null;
+            long lastMotion=engine.lastMoving;
+            if(engine.checkStop(now)==TripEngine.Event.STOP){
+                // On complete signal loss, close at the last observation. Do not
+                // invent a point or add the timeout to the recorded driving time.
+                long end=System.currentTimeMillis()-(now-lastMotion);
+                if(latest!=null && latest.mono>=lastMotion)end=latest.wall;
+                finishTrip(end);
             }
             DriveService.this.handler.postDelayed(this, 5000L);
         }
@@ -72,6 +87,11 @@ public final class DriveService extends android.app.Service implements android.l
         this.store = store;
         trail.clear();
         trip=store.resumeRecent(engine,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime());
+        fuel.clear();
+        if(trip>=0){
+            trail.resume(store,trip,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime());
+            if(Edition.OBD)fuel.start(store);
+        }
         SyncJob.schedule(this,store);
         this.observedVehicle = this.store.activeVehicle();
         heading = Double.NaN;
@@ -145,7 +165,15 @@ public final class DriveService extends android.app.Service implements android.l
         observedVehicle=vehicle;
         trip=-1;driving=false;tripMeters=0;
         engine=new TripEngine();
-        pre.clear();trail.clear();history.clear();
+        pre.clear();trail.clear();fuel.clear();history.clear();regeneration.clear();
+    }
+    private void beginTrace(boolean buffered){
+        trail.clear();
+        if(Edition.OBD)fuel.start(store);
+        if(buffered)for(TripEngine.Fix point:pre){
+            trail.add(point);fuel.add(point,engine.distanceM);
+        }
+        pre.clear();
     }
     void onSpeed(long at,double speed){
         long age=android.os.SystemClock.elapsedRealtime()-at;
@@ -158,20 +186,21 @@ public final class DriveService extends android.app.Service implements android.l
             boolean buffered=engine.candidateFirst!=null && !pre.isEmpty();
             tripStarted=buffered?engine.candidateFirst.wall:wall;
             trip=buffered?store.startBuffered(pre,engine.distanceM):store.start(wall);
-            trail.clear();
-            if(buffered)for(TripEngine.Fix point:pre)trail.add(point);
-            pre.clear();
+            beginTrace(buffered);
             tripMeters=engine.distanceM;
             driving=true;
-        }else if(event==TripEngine.Event.STOP && trip>=0){
-            trail.clear();
-            store.end(trip,wall);NasJob.schedule(this);
-            Garage.commute(this,store,trip);
-            SyncJob.schedule(this,store);
-            trip=-1;
-            tripMeters=0;
-            driving=false;
-        }
+        }else if(event==TripEngine.Event.STOP)finishTrip(wall);
+    }
+    private void finishTrip(long wall){
+        if(trip<0)return;
+        store.end(trip,Math.max(tripStarted,wall));
+        NasJob.schedule(this);
+        Garage.commute(this,store,trip);
+        SyncJob.schedule(this,store);
+        trail.clear();fuel.clear();
+        trip=-1;
+        tripMeters=0;
+        driving=false;
     }
 
     @Override // android.location.LocationListener
@@ -197,11 +226,16 @@ public final class DriveService extends android.app.Service implements android.l
             latest = fix;
             this.lastValid = android.os.SystemClock.elapsedRealtime();
             status = "GPS ±" + Math.round(fix.accuracy) + " m";
-            boolean recording=Edition.OBD && (engine.navigating || engine.active || fix.kmh>=8) && Telemetry.enabled(store);
-            if(recording)fix.sensors=Telemetry.sample(ObdClient.latest,fix.mono);
             boolean z = this.engine.active;
             ObdClient.Snapshot data=ObdClient.latest;
-            boolean stopped=obd!=null && data!=null && data.stopped() && obdMac.equals(data.adapter) && obdMac.equals(store.obdMac());
+            if(obd==null || data==null || !obdMac.equals(data.adapter) || !obdMac.equals(store.obdMac()))data=null;
+            boolean recording=Edition.OBD && (engine.navigating || engine.active || fix.kmh>=8) && Telemetry.enabled(store);
+            if(recording && data!=null){
+                fix.sensors=Telemetry.sample(data,fix.mono);
+                fix.vwInjection=data.vwAt(fix.mono);
+                fix.injectionFlow=data.injectionFlow(fix.mono);
+            }
+            boolean stopped=data!=null && data.stopped();
             TripEngine.Event eventAccept = this.engine.accept(fix,stopped);
             if (!z) {
                 if (this.engine.candidate < 0) {
@@ -218,19 +252,14 @@ public final class DriveService extends android.app.Service implements android.l
             }
             if (eventAccept == TripEngine.Event.START) {
                 this.trip = store.startBuffered(pre,engine.distanceM);
-                trail.clear();
-                for(TripEngine.Fix point:pre)trail.add(point);
+                beginTrace(true);
                 tripStarted = engine.candidateFirst.wall;
-                pre.clear();
             } else if (z) {
                 long j = this.trip;
                 if (j >= 0) {
                     this.store.point(j, fix, this.engine.distanceM);
-                    if(engine.active)trail.add(fix);else trail.clear();
-                    if (eventAccept == TripEngine.Event.STOP) {
-                        this.store.end(this.trip, fix.wall);NasJob.schedule(this);Garage.commute(this,store,this.trip);SyncJob.schedule(this,store);
-                        this.trip = -1L;
-                    }
+                    if(engine.active){trail.add(fix);fuel.add(fix,engine.distanceM);}
+                    if(eventAccept==TripEngine.Event.STOP)finishTrip(fix.wall);
                 }
             }
             driving = this.engine.active;
@@ -257,6 +286,24 @@ public final class DriveService extends android.app.Service implements android.l
 
     @Override protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter out, String[] args) {
         out.println("MorliDrive: gps="+running+" configured="+!store.obdMac().isEmpty()+" obdWorker="+(obd!=null && obd.isRunning())+" status="+ObdClient.status);
+        // Only sensor availability, no measurements, adapter ID, VIN or location.
+        ObdClient.Snapshot live=ObdClient.latest;
+        if(args!=null && java.util.Arrays.asList(args).contains("obd-health"))
+            out.println("Trip recording="+driving+" navigating="+(RouteOverlay.active!=null)+" gpsFresh="+
+                    (lastValid>=0 && android.os.SystemClock.elapsedRealtime()-lastValid<5000));
+        if(live!=null && args!=null && java.util.Arrays.asList(args).contains("obd-health")){
+            java.util.Set<Integer> reported=ObdClient.supported;
+            java.util.Set<String> fresh=new java.util.TreeSet<>(),rawOnly=new java.util.TreeSet<>();
+            for(int p:live.raw.keySet())if(live.fresh(p)){
+                (live.values.containsKey(p)?fresh:rawOnly).add(String.format(java.util.Locale.ROOT,"%02X",p));
+            }
+            out.println("Mode01 supported="+(reported==null?"?":reported.size())+" decoded="+fresh+" raw="+rawOnly);
+            long now=android.os.SystemClock.elapsedRealtime();
+            out.println("Regeneration dpf="+regeneration.dpf.current(now)+" nox="+regeneration.cat.current(now));
+            out.println("Boost available="+Double.isFinite(live.boostBar())+" sampleSeconds="+history.seconds(VehicleDashboard.BOOST));
+            out.println("VW="+live.clusterStatus+" flow="+(live.estimatedFlow()?"estimated":Double.isFinite(live.get(94))?"direct":"missing")
+                    +" recording="+driving+" sampleSeconds="+history.seconds(12));
+        }
         if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0){
             ObdClient.Snapshot data=ObdClient.latest;
             out.println("Voice: "+NavTools.voiceState+" limit="+SpeedLimits.current(latest,android.os.SystemClock.elapsedRealtime()));
@@ -271,6 +318,7 @@ public final class DriveService extends android.app.Service implements android.l
 
     @Override // android.app.Service
     public void onDestroy() {
+        regeneration.clear();
         obdGeneration++;
         ObdClient obdClient = this.obd;
         if (obdClient != null) {
@@ -286,7 +334,7 @@ public final class DriveService extends android.app.Service implements android.l
         }
         this.handler.removeCallbacksAndMessages(null);
         this.store.close();
-        trail.clear();
+        trail.clear();fuel.clear();
         history.clear();
         running = false;
         driving = false;

@@ -4,6 +4,7 @@ package at.mlautner.morlidrive;
 final class VehicleDashboard {
     static final int BG = 0xff0c1522;
     static final int BLUE = 0xff69cfff;
+    static final int BOOST = -6;
     static final int PER_MINUTE = -5;
     static final int CONSUMPTION = -4;
     static final int GPS = -1;
@@ -15,6 +16,7 @@ final class VehicleDashboard {
     private final MainActivity activity;
     private final Runnable back;
     private android.widget.LinearLayout grid;
+    private MeterGrid tileGrid;
     private android.widget.LinearLayout root;
     private android.widget.TextView status;
     private final Store store;
@@ -66,9 +68,12 @@ final class VehicleDashboard {
     }
 
     private void load() {
+        profileId=store.activeVehicle();
+        tiles.clear();
+        columns=3;
         try {
-            this.columns = Math.max(2, Math.min(4, Integer.parseInt(this.store.get("vehicle_columns", "3"))));
-            org.json.JSONArray jSONArray = new org.json.JSONArray(this.store.get("vehicle_tiles", "[]"));
+            this.columns = Math.max(2,Math.min(4,Integer.parseInt(store.get("vehicle_columns_"+profileId,store.get("vehicle_columns","3")))));
+            org.json.JSONArray jSONArray = new org.json.JSONArray(store.get("vehicle_tiles_"+profileId,store.get("vehicle_tiles","[]")));
             java.util.HashSet hashSet = new java.util.HashSet();
             for (int i = 0; i < jSONArray.length(); i++) {
                 org.json.JSONObject jSONObject = jSONArray.getJSONObject(i);
@@ -80,7 +85,7 @@ final class VehicleDashboard {
         } catch (Exception unused) {
         }
         if (this.tiles.isEmpty()) {
-            int[] iArr = {GPS, 12, 5, 92, 47, 94, PER_MINUTE, 66, 4, 15, 13, TRIP, ODO};
+            int[] iArr = {GPS, 12, 5, 92, 47, BOOST, 94, PER_MINUTE, 66, 4, 15, 13, TRIP, ODO};
             for (int i3 = 0; i3 < iArr.length; i3++) {
                 int i4 = iArr[i3];
                 this.tiles.add(new VehicleDashboard.Tile(i4, false, i4 == GPS || i4 == 12));
@@ -90,7 +95,7 @@ final class VehicleDashboard {
     }
 
     private boolean valid(int i) {
-        return (i >= PER_MINUTE && i <= GPS) || ObdCodec.find(i) != null;
+        return (i >= BOOST && i <= GPS) || ObdCodec.find(i) != null;
     }
 
     private void request() {
@@ -102,6 +107,10 @@ final class VehicleDashboard {
             if (tile.id == CONSUMPTION) {
                 linkedHashSet.add(13);
                 linkedHashSet.add(94);
+            }
+            if(tile.id==BOOST){
+                linkedHashSet.add(0x0B);
+                linkedHashSet.add(0x33);
             }
         }
         ObdClient.requested = java.util.Collections.unmodifiableSet(linkedHashSet);
@@ -115,9 +124,47 @@ final class VehicleDashboard {
             } catch (org.json.JSONException unused) {
             }
         }
-        this.store.set("vehicle_columns", Integer.toString(this.columns));
-        this.store.set("vehicle_tiles", jSONArray.toString());
+        this.store.set("vehicle_columns_"+profileId, Integer.toString(this.columns));
+        this.store.set("vehicle_tiles_"+profileId, jSONArray.toString());
         request();
+    }
+
+    // Keep unavailable channels in their old slots when the adapter reconnects.
+    static java.util.List<Integer> ordered(String saved,java.util.Set<Integer> available){
+        java.util.Set<Integer> order=new java.util.LinkedHashSet<>();
+        for(String s:saved.split(","))try{
+            int id=Integer.parseInt(s);
+            if(available.contains(id))order.add(id);
+        }catch(NumberFormatException ignored){}
+        order.addAll(available);
+        return new java.util.ArrayList<>(order);
+    }
+
+    static String mergeOrder(String old,java.util.List<Integer> moved){
+        java.util.Set<Integer> allIds=new java.util.LinkedHashSet<>();
+        for(String s:old.split(","))try{allIds.add(Integer.parseInt(s));}catch(NumberFormatException ignored){}
+        java.util.Set<Integer> visible=new java.util.HashSet<>(moved);
+        allIds.addAll(moved);
+        int next=0;
+        java.util.StringJoiner encoded=new java.util.StringJoiner(",");
+        for(int id:allIds)encoded.add(Integer.toString(visible.contains(id)?moved.get(next++):id));
+        return encoded.toString();
+    }
+
+    void move(int from,int to){
+        if(!canEdit() || profileId!=store.activeVehicle() || from==to || Math.min(from,to)<0 ||
+                Math.max(from,to)>=meters.size())return;
+        if(all){
+            String key="live_order_"+profileId;
+            java.util.List<Integer> ids=new java.util.ArrayList<>();
+            for(Meter m:meters)ids.add(m.t.id);
+            ids.add(to,ids.remove(from));
+            store.set(key,mergeOrder(store.get(key,""),ids));
+        }else{
+            tiles.add(to,tiles.remove(from));
+            save();
+        }
+        rebuild();
     }
 
     boolean showingSensors() { return all; }
@@ -127,7 +174,7 @@ final class VehicleDashboard {
     private android.widget.Button overview, sensors, customize, profile;
     private long profileId;
     private Cockpit97 tank;
-    private android.widget.TextView raw;
+    private android.widget.TextView raw,details,regeneration;
     private GuidanceBar guidance;
     private boolean estimated,manual,calculatedFlow;
     private double fallback;
@@ -135,6 +182,7 @@ final class VehicleDashboard {
     private static final int[] FIRST={47,92,94,PER_MINUTE};
 
     android.view.View create(boolean showAll) {
+        if(tileGrid!=null)tileGrid.cancel();
         all=showAll;
         if(!store.obdMac().isEmpty())ObdClient.testForFiveMinutes();
         root=box(true);
@@ -192,6 +240,7 @@ final class VehicleDashboard {
 
     private void rebuild() {
         if(grid==null)return;
+        if(tileGrid!=null)tileGrid.cancel();
         styleTab(overview,!all);
         styleTab(sensors,all);
         displayed=ObdClient.supported;
@@ -200,34 +249,43 @@ final class VehicleDashboard {
         else {
             java.util.Set<Integer> ids=new java.util.LinkedHashSet<>();
             for(int id:FIRST)ids.add(id);
+            if(VwCluster.golfTdi(store))ids.add(0xA2);
             ObdClient.Snapshot data=ObdClient.latest;
             unreported=data==null?java.util.Collections.emptySet():data.values.keySet();
+            java.util.Set<Integer> channels=displayed==null?unreported:displayed;
+            if(channels.contains(0x0B) && channels.contains(0x33))ids.add(BOOST);
+            for(int id:new int[]{0x24,0x25,0x34,0x35})if(channels.contains(id))ids.add(id);
             for(ObdCodec.Signal s:ObdCodec.SIGNALS)
-                if((displayed==null?unreported:displayed).contains(s.pid))ids.add(s.pid);
-            for(int id:ids)visible.add(new Tile(id,false,false));
+                if(channels.contains(s.pid))ids.add(s.pid);
+            for(int id:ordered(store.get("live_order_"+profileId,""),ids))visible.add(new Tile(id,false,false));
         }
         grid.removeAllViews();
+        regeneration=null;
+        if(all){
+            regeneration=text("",14,0xff9aebd2);
+            regeneration.setBackground(new DriveUi(activity).panel(0xff10332f,15,0xff2e6856));
+            regeneration.setPadding(dp(10),dp(7),dp(10),dp(7));
+            regeneration.setLineSpacing(dp(2),1);
+            grid.addView(regeneration,-1,-2);
+        }
         meters.clear();
         int width=activity.getResources().getConfiguration().screenWidthDp;
         int count=Math.min(all?4:columns,Math.max(1,(width-12)/151));
-        android.widget.LinearLayout row=null;
-        int used=0;
+        tileGrid=new MeterGrid(scroll,count,this::canEdit,this::move);
+        grid.addView(tileGrid,new android.widget.LinearLayout.LayoutParams(-1,-2));
         for(Tile tile:visible) {
-            int span=tile.wide?count:1;
-            if(row==null||used+span>count){
-                if(row!=null && used<count) row.addView(new android.view.View(activity),new android.widget.LinearLayout.LayoutParams(0,1,count-used));
-                row=box(false);
-                grid.addView(row,new android.widget.LinearLayout.LayoutParams(-1,dp(168)));
-                used=0;
-            }
             Meter meter=new Meter(tile);
-            android.widget.LinearLayout.LayoutParams lp=new android.widget.LinearLayout.LayoutParams(0,-1,span);
-            lp.setMargins(dp(4),dp(4),dp(4),dp(4));
-            row.addView(meter,lp);meters.add(meter);used+=span;
+            tileGrid.addMeter(meter,tile.wide);
+            meters.add(meter);
         }
-        if(row!=null && used<count)row.addView(new android.view.View(activity),new android.widget.LinearLayout.LayoutParams(0,1,count-used));
-        raw=null;
+        raw=details=null;
         if(all){
+            details=text("",15,TEXT);
+            details.setGravity(android.view.Gravity.START);
+            details.setPadding(dp(14),dp(12),dp(14),dp(12));
+            details.setLineSpacing(dp(4),1);
+            details.setBackground(new DriveUi(activity).panel(PANEL,18,0xff293c51));
+            grid.addView(details,new android.widget.LinearLayout.LayoutParams(-1,-2));
             raw=text("",13,MUTED);
             raw.setGravity(android.view.Gravity.START);
             raw.setPadding(dp(14),dp(10),dp(14),dp(18));
@@ -356,7 +414,7 @@ final class VehicleDashboard {
         String str;
         if (canEdit()) {
             final java.util.ArrayList arrayList = new java.util.ArrayList();
-            int[] iArr = {GPS, TRIP, ODO, CONSUMPTION, PER_MINUTE};
+            int[] iArr = {GPS, TRIP, ODO, CONSUMPTION, PER_MINUTE, BOOST};
             for (int i = 0; i < iArr.length; i++) {
                 arrayList.add(Integer.valueOf(iArr[i]));
             }
@@ -459,7 +517,7 @@ final class VehicleDashboard {
     }
 
     private void showProfile(){
-        profileId=store.activeVehicle();
+        if(profileId!=store.activeVehicle())load();
         tank=new Cockpit97(store);
         String caption=activity.vehicleCaption();
         profile.setText("▾  "+caption);
@@ -475,6 +533,7 @@ final class VehicleDashboard {
             return;
         }
         profile.setEnabled(!NavTools.locked(activity));
+        if(NavTools.locked(activity) && tileGrid!=null)tileGrid.cancel();
         customize.setVisibility(!NavTools.locked(activity)?android.view.View.VISIBLE:android.view.View.INVISIBLE);
         if(all && displayed!=ObdClient.supported){rebuild();return;}
         long now=android.os.SystemClock.elapsedRealtime();
@@ -485,7 +544,7 @@ final class VehicleDashboard {
         calculatedFlow=data!=null && data.estimatedFlow();
         fallback=estimated?tank.estimate():Double.NaN;
         manual=estimated && !Double.isFinite(fallback) && Double.isFinite(tank.manualPercent);
-        if(manual)fallback=tank.manualPercent;
+        // A start marker is not a measured level. Keep it out of the live graph.
         int received=0;
         for(Meter m:meters){
             double v=value(m.t.id);
@@ -495,9 +554,17 @@ final class VehicleDashboard {
         boolean connected="OBD verbunden".equals(ObdClient.status);
         status.setTextColor(connected?0xff75e4c4:MUTED);
         String count=all?"   ·   "+received+" Messwerte   ·   Verlauf 60 s":"";
-        DriveUi.updateText(status,(connected?"●  Verbunden":ObdClient.status)+count);
+        DriveUi.updateText(status,tileGrid.dragging()?"Zum Verschieben ziehen und loslassen":(connected?"●  Verbunden":ObdClient.status)+count);
         if(raw!=null){
+            String report=DriveService.regeneration.details(profileId,now);
+            regeneration.setVisibility(report.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
+            DriveUi.updateText(regeneration,report);
+            String extra=ObdDetails.describe(data);
+            details.setVisibility(extra.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
+            DriveUi.updateText(details,extra);
             StringBuilder rows=new StringBuilder("OBD-Rohdaten · Modus 01");
+            if(data!=null && !data.clusterStatus.isEmpty())rows.append("\n").append(data.clusterStatus);
+            if(data!=null && data.dieselEstimate && calculatedFlow)rows.append("\nVerbrauch geschätzt · Diesel angenommen (Selbstzünder)");
             if(displayed!=null || data!=null){
                 java.util.Set<Integer> ids=new java.util.TreeSet<>(displayed!=null?displayed:data.raw.keySet());
                 if(data!=null)ids.addAll(data.raw.keySet());
@@ -506,6 +573,8 @@ final class VehicleDashboard {
                     rows.append(String.format(java.util.Locale.ROOT,"\n%02X  ",p));
                     ObdCodec.Signal signal=ObdCodec.find(p);
                     if(signal!=null)rows.append(signal.name).append("  ");
+                    if(p==0x4F)rows.append("Bereich λ / Druck  ");
+                    if(p==0x50)rows.append("Bereich Luftmasse  ");
                     rows.append(hex==null?"–":hex);
                 }
             }
@@ -514,6 +583,7 @@ final class VehicleDashboard {
     }
 
     public String name(int i) {
+        if(i==BOOST)return "Turbo · Ladedruck";
         if(i==PER_MINUTE)return "Verbrauch · Minute";
         if (i == CONSUMPTION) {
             return "Momentanverbrauch (berechnet)";
@@ -529,6 +599,7 @@ final class VehicleDashboard {
 
     /* JADX INFO: Access modifiers changed from: private */
     public String unit(int i) {
+        if(i==BOOST)return "bar";
         if(i==PER_MINUTE)return "l/min";
         if (i == CONSUMPTION) {
             return "l/100 km";
@@ -564,26 +635,27 @@ final class VehicleDashboard {
                 tank.recalc();
                 update();
             }));
-            if(!all)setOnLongClickListener(v->{m75lambda$edit$3$atmlautnermorlidriveVehicleDashboard(t);return true;});
         }
         String format(double v){
             if(!Double.isFinite(v))return "–";
-            int decimals=signal!=null?signal.decimals:t.id==PER_MINUTE?3:t.id==GPS?0:1;
+            int decimals=signal!=null?signal.decimals:t.id==PER_MINUTE?3:t.id==GPS?0:t.id==BOOST?2:1;
             return String.format(java.util.Locale.GERMANY,"%,."+decimals+"f",v);
         }
         void refresh(long sec,double v){
             current=v;
-            series.add(sec,v);
+            if(t.id!=47 || !estimated)series.add(sec,v);
             boolean approx=t.id==47 && estimated && !manual ||
                     calculatedFlow && (t.id==94 || t.id==PER_MINUTE || t.id==CONSUMPTION);
             reading=(approx && Double.isFinite(v)?"≈ ":"")+format(v);
             range=Double.isFinite(series.min())?"Min "+format(series.min())+"   Max "+format(series.max()):"";
-            if(t.id==47 && manual)range="Manuell eingetragen";
             ObdClient.Snapshot data=ObdClient.latest;
             VwCluster.Reading cluster=data==null?null:data.alternative(t.id);
             if(cluster!=null)range=cluster.label;
+            if(t.id==BOOST && !Double.isFinite(v))range="Druckwerte fehlen";
+            if(approx && t.id!=47 && data!=null && data.dieselEstimate)range="Diesel angenommen";
             if(!Double.isFinite(v) && (t.id==47 || t.id==92 || t.id==94 || t.id==PER_MINUTE)){
                 range=t.id==47?"Antippen zum Einstellen":ObdClient.latest==null?"Warte auf OBD":"Kein OBD-Wert";
+                if(t.id==47 && manual)range=tank.fuel(null);
             }
             setContentDescription(title+", "+(Double.isFinite(v)?reading+" "+unitText:"kein Messwert")+", "+range);
             invalidate();
@@ -612,6 +684,9 @@ final class VehicleDashboard {
                 c.drawArc(arc,150,240,false,ink);
                 double low=signal==null?0:signal.min;
                 double high=signal!=null?signal.max:t.id==GPS?240:t.id==PER_MINUTE?1:t.id==CONSUMPTION?30:t.id==TRIP?500:500000;
+                ObdClient.Snapshot data=ObdClient.latest;
+                if(data!=null && "λ".equals(unitText))high=data.lambdaMax;
+                if(t.id==BOOST){low=-1;high=3;}
                 if(live){
                     ink.setColor(accent);
                     c.drawArc(arc,150,(float)(240*Math.max(0,Math.min(1,(current-low)/(high-low)))),false,ink);
@@ -641,6 +716,7 @@ final class VehicleDashboard {
     public double value(int i) {
         TripEngine.Fix fix = DriveService.latest;
         ObdClient.Snapshot snapshot = ObdClient.latest;
+        if(i==BOOST)return snapshot==null?Double.NaN:snapshot.boostBar();
         if(i==47 && estimated)return fallback;
         if(i==94)return snapshot==null?Double.NaN:snapshot.litresPerHour();
         if(i==PER_MINUTE)return snapshot==null?Double.NaN:snapshot.litresPerHour()/60;

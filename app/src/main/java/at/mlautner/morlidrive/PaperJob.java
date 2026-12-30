@@ -7,7 +7,7 @@ import android.widget.*;
 import java.util.*;
 import org.json.*;
 
-/** Fetch metadata only. Monetary entries always need review. */
+/** Monetary entries always need review. Price analysis is opt-in per vehicle. */
 public final class PaperJob extends JobService {
     private static final int ID=990;
     private volatile JobParameters running;
@@ -65,7 +65,9 @@ public final class PaperJob extends JobService {
             if(!active.getAsBoolean() || !url.equals(base(db)) || db.activeVehicle()!=tags.vehicle || new FuelTags(db).id!=tags.id)return;
             db.set(cache(db,service?"service":"fuel"),list.toString());
         }
-        db.set(cache(db,"time"),""+System.currentTimeMillis());
+        if(FuelArchive.selection(db)>0)FuelArchive.fetch(db,url,key,()->active.getAsBoolean() && db.activeVehicle()==tags.vehicle);
+        if(active.getAsBoolean() && url.equals(base(db)) && db.activeVehicle()==tags.vehicle)
+            db.set(cache(db,"time"),""+System.currentTimeMillis());
     }
     static JSONArray pending(Store db,boolean service){
         JSONArray fresh=new JSONArray();
@@ -105,7 +107,7 @@ public final class PaperJob extends JobService {
         ui.add(box,ui.text("Dawarich · letzter bestätigter Punkt\n"+stamp(Telemetry.number(db,"last_dawarich",0))+
                 " · "+(int)db.sum("SELECT count(*) FROM points WHERE synced=0")+" offen · "+(SyncJob.enabled(db)?"automatisch":"manuell"),14,DriveUi.TEXT));
         ui.add(box,ui.text("Paperless · "+stamp(Telemetry.number(db,cache(db,"time"),0))+
-                "\nAlle sechs Stunden die letzten 200 Treffer je Filter beim aktiven Fahrzeug abrufen. Tankbeleg bzw. Wartung plus Fahrzeug-Tag. Beträge vor dem Buchen prüfen.",14,DriveUi.MUTED));
+                "\nAlle sechs Stunden die letzten 200 Treffer je Filter für das aktive Fahrzeug abrufen. Bei gewählter Spritsorte auch die Preishistorie aus älteren Belegen aktualisieren. Beträge vor dem Buchen prüfen.",14,DriveUi.MUTED));
         ui.action(box,enabled(db)?"Automatischen Abruf ausschalten":"Automatischen Abruf einschalten",DriveUi.BLUE,()->{
             try{enable(a,db,!enabled(db));dialog.dismiss();menu(a,db,module);}
             catch(Exception e){a.toast("Server und Fahrzeug-Tag prüfen");}

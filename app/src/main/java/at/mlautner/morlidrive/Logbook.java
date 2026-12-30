@@ -47,6 +47,7 @@ final class Logbook {
     void show(){
         if(!vehicle.equals(db.vehicleArg()))return;
         LinearLayout box=ui.column();
+        ObdFuel.prepare(a,db,box,this::show);
         ui.action(box,"Häufige Ziele",DriveUi.BLUE,()->Journey99.places(this));
         ui.action(box,"Jahresübersicht und Kosten",DriveUi.GREEN,()->new Garage(a,db).year(month.get(Calendar.YEAR)));
         ui.action(box,"Export und Sicherung",DriveUi.BLUE,a::backupTools);
@@ -55,12 +56,13 @@ final class Logbook {
         String[] params={vehicle,""+month.getTimeInMillis(),""+end.getTimeInMillis()};
         JSONArray trips=db.query("SELECT trips.*,(SELECT count(*) FROM fuel_trip WHERE trip=trips.id) AS linked FROM trips WHERE vehicle_id=? AND started>=? AND started<? ORDER BY started DESC",params);
         double paid=db.sum("SELECT sum(total) FROM fuel WHERE vehicle_id=? AND time>=? AND time<?",params);
-        Rate rate=new Rate(db.query("SELECT odo,full,liters,total FROM fuel WHERE vehicle_id=? ORDER BY time,id",vehicle));
-        double km=0,work=0,personal=0,commute=0;
+        CarCosts costs=CarCosts.read(db);
+        double km=0,work=0,personal=0,commute=0,amount=0;
         for(int i=0;i<trips.length();i++){
             JSONObject row=trips.optJSONObject(i);
             double distance=row.optDouble("meters")/1000;
             km+=distance;
+            amount+=costs.amount(row.optLong("id"),distance);
             if("Dienst".equals(row.optString("purpose")))work+=distance;
             if("Arbeitsweg".equals(row.optString("purpose")))commute+=distance;
             if("Privat".equals(row.optString("purpose")))personal+=distance;
@@ -68,7 +70,12 @@ final class Logbook {
         ui.add(card,ui.title(fmt("%.1f km · %d Fahrten",km,trips.length()),20,DriveUi.TEXT));
         ui.add(card,ui.text(fmt("Privat %.1f km · Dienst %.1f km\nArbeitsweg %.1f km · Offen %.1f km\nGetankt für %.2f €",personal,work,commute,Math.max(0,km-personal-work-commute),paid),14,DriveUi.MUTED));
         ui.add(card,ui.text(Journey99.comparison(db,vehicle,month),14,DriveUi.BLUE));
-        ui.add(card,ui.text("Schätzung aus Volltankungen\n"+rate.estimate(km),14,DriveUi.GREEN));
+        ui.add(card,ui.title("Fahrtkosten  ·  "+costs.display(amount),19,DriveUi.GREEN));
+        if(Double.isFinite(costs.total)){
+            ui.add(card,ui.text(Double.isFinite(costs.fuel)?"Ohne eigenen Fahrtwert gilt der Durchschnitt aus "+costs.source()+".":
+                    "Ohne Kraftstoff. Verbrauch oder Preis ergänzen.",14,DriveUi.MUTED));
+        }
+        ui.action(card,"Taxometer öffnen",DriveUi.GREEN,a::openTaxometer);
         LinearLayout buttons=ui.row();
         ui.add(card,buttons);
         for(int step:new int[]{-1,1}){
@@ -86,7 +93,15 @@ final class Logbook {
             LinearLayout row=ui.card(box,title,DriveUi.TEXT);
             if(!t.optString("note","").isEmpty())ui.add(row,ui.text(t.optString("note"),14,DriveUi.TEXT));
             if(t.optInt("linked")>0)ui.add(row,ui.text("Tankbelege · "+t.optInt("linked"),14,DriveUi.GREEN));
-            ui.add(row,ui.text(rate.estimate(len),14,DriveUi.MUTED));
+            long trip=t.optLong("id");
+            ui.add(row,ui.title(costs.trip(trip,len),20,DriveUi.GREEN));
+            if(Double.isFinite(costs.fuel)){
+                double litres=len*costs.tripRate(trip)/100;
+                ui.add(row,ui.text(fmt("Davon Sprit  ·  %.2f l  ·  ",litres)+CarCosts.euros(litres*costs.litrePrice,2),14,DriveUi.MUTED));
+                ui.add(row,ui.text((costs.obd.rate(trip)>0?fmt("OBD %.0f %%",Math.min(100,100*costs.obd.trips.get(trip).matched/(len*1000))):"Ø "+costs.source())+
+                        fmt("  ·  ≈ %.2f l/100 km",costs.tripRate(trip)),14,DriveUi.BLUE));
+            }
+            else ui.add(row,ui.text("Sprit fehlt · Verbrauch oder Preis ergänzen",14,DriveUi.AMBER));
             ui.action(row,(purpose.isEmpty()?"Offen":purpose)+" · Fahrt ansehen",DriveUi.VIOLET,()->{
                 if(!a.settingsAllowed())return;
                 String[] choices={"Strecke, Sensoren und Teilen","Privat","Dienst","Zuordnung entfernen","Notiz bearbeiten","Mit nächster Fahrt verbinden","Arbeitsweg","Tankbelege zuordnen","OBD-Auswertung und CSV"};

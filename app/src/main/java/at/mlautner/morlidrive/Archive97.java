@@ -35,16 +35,33 @@ final class Archive97 {
         LinearLayout box=ui.column();
         ui.add(box,ui.text(restore?"Ersetzt alle Fahrzeuge, Fahrten, GPS-Punkte, Markierungen, Tankdaten, Ausgaben und Wartungstermine. Verbindungen und Fahrzeug-Tags danach neu zuordnen. GPS muss gestoppt sein.":
               "Alle Fahrzeuge, Fahrten, GPS-Punkte, Markierungen, Tankdaten, Ausgaben und Wartungstermine. Ohne Karten, Favoriten, API-Schlüssel und App-Einstellungen. Passwort sicher aufbewahren.",15,DriveUi.TEXT));
-        EditText pw=ui.field(box,"Passwort","Mindestens 12 Zeichen","",129);pw.setSaveEnabled(false);
+        BackupPassword passwords=new BackupPassword(a);
+        EditText pw=ui.field(box,"Passwort",BackupPassword.HINT,"",129);
         EditText again=restore?null:ui.field(box,"Wiederholen","","",129);
-        if(again!=null)again.setSaveEnabled(false);
         AlertDialog ask=new DriveDialog(a).setTitle(restore?"Daten ersetzen?":"Sicherung").setView(ui.scroll(box)).setNegativeButton("Abbrechen",null).create();
+        SecretField.entry(ui,pw,ask.getWindow());
+        if(again!=null)SecretField.entry(ui,again,ask.getWindow());
+        EditText key=restore?ui.field(box,"Schlüssel bei Handywechsel oder Neuinstallation","Sonst leer lassen","",129):null;
+        if(key!=null)SecretField.entry(ui,key,ask.getWindow());
         ui.action(box,restore?"Ersetzen":"Sichern",restore?DriveUi.RED:DriveUi.GREEN,()->{
-            if(pw.length()<12 || again!=null && !android.text.TextUtils.equals(pw.getText(),again.getText())){pw.setError("Passwort prüfen");return;}
-            char[] chars=new char[pw.length()];pw.getText().getChars(0,pw.length(),chars,0);
-            pw.setText("");if(again!=null)again.setText("");
-            ask.dismiss();run(code,data,chars,db.vehicleArg());
-        });ask.show();
+            String password=pw.getText().toString();
+            if(!BackupPassword.valid(password)){pw.setError(BackupPassword.HINT);return;}
+            if(again!=null && !password.contentEquals(again.getText())){again.setError("Passwörter stimmen nicht überein");return;}
+            Runnable proceed=()->{
+                char[] chars;
+                try{chars=passwords.unlock(password,key==null?"":key.getText().toString());}
+                catch(Exception e){
+                    if(key!=null)key.setError("Wiederherstellungsschlüssel eingeben oder prüfen");
+                    else pw.setError("Schlüssel nicht verfügbar");
+                    return;
+                }
+                pw.setText("");if(again!=null)again.setText("");if(key!=null)key.setText("");
+                ask.dismiss();run(code,data,chars,db.vehicleArg());
+            };
+            if(restore)proceed.run();else passwords.prepare(a,password,proceed);
+        });
+        if(!restore)passwords.addKeyButton(a,ui,box);
+        ask.show();
     }
     void run(int code,Intent data,char[] pw,String vehicle){
         AlertDialog wait=new DriveDialog(a).setTitle("Daten werden verarbeitet …").setCancelable(false).show();

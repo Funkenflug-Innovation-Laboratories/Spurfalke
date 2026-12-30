@@ -923,6 +923,7 @@ public final class NavigationActivity extends Activity {
         if(choice!=null)return;
         if(demo!=null){playFrame();return;}
         if(picking)return;
+        if(overlay!=null)overlay.traveled.update();
         TripEngine.Fix f=fix();
         Navigator.tick(this,DriveService.latest);
         RouteOverlay.Trip trip=RouteOverlay.active;

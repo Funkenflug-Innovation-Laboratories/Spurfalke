@@ -27,11 +27,7 @@ final class Telemetry {
     static double[] sample(ObdClient.Snapshot data,long time){
         if(data==null)return null;
         double[] v=new double[PIDS.length];
-        for(int i=0;i<v.length;i++){
-            int p=PIDS[i];
-            long age=time-data.times.getOrDefault(p,-60000L);
-            v[i]=age>=0 && age<=5000?data.values.getOrDefault(p,Double.NaN):Double.NaN;
-        }
+        for(int i=0;i<v.length;i++)v[i]=data.sampleAt(PIDS[i],time);
         return v;
     }
     static String instant(double flow,double speed){

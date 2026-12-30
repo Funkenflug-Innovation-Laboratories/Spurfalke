@@ -117,8 +117,8 @@ final class Comfort {
         ui.add(comfort,ui.text("Nach Motorstopp oder Trennung vom Ladekabel wird das Cockpit schwarz. Antippen, Motorstart, Bewegung oder Ladestart blenden es wieder ein. Die Android-Sperre bleibt aktiv.",14,DriveUi.MUTED));
         ui.add(box,ui.title("Füllstand",18,DriveUi.GREEN));
         CheckBox cluster="CAR".equals(BuildConfig.EDITION)?option(ui,box,
-                "VW-Kombiinstrument für Tank und Öl lesen","1".equals(db.get(key(db,"vwCluster"),"0"))):null;
-        if(cluster!=null)ui.add(box,ui.text("Nur für passende VW-Profile. Bei fehlenden Standardwerten fragt die App das Kombiinstrument ab. Für Tankprozent ist das Tankvolumen nötig. Unterstützung je nach Fahrzeug und Adapter.",13,DriveUi.MUTED));
+                "VW-Daten für Tank, Öl und Einspritzung lesen","1".equals(db.get(key(db,"vwCluster"),"0"))):null;
+        if(cluster!=null)ui.add(box,ui.text("Fehlen Standardwerte, fragt die App VW-Messwerte ab. Die Einspritzmenge wird nur beim Golf VII mit Dieselprofil ausgewertet.",13,DriveUi.MUTED));
         ui.add(box,ui.text((Edition.OBD?"Ein OBD-Wert hat Vorrang. ":"")+"Ohne Tankgröße und Durchschnitt bleibt deine Angabe als „manuell“ sichtbar. Mit beiden Werten schätzt die App den Rest anhand der gefahrenen Strecke.",14,DriveUi.MUTED));
         EditText start=ui.field(box,"Aktueller Füllstand in %","Leer lässt Startwert unverändert","",8194);
         LinearLayout presets=ui.row();
@@ -130,19 +130,17 @@ final class Comfort {
         Cockpit97 gauge=new Cockpit97(db);
         double km=gauge.distanceFromStart();
         if(Double.isFinite(gauge.manualPercent) && km>0 && gauge.tank>0 && !(gauge.consumption>0))
-            ui.add(box,ui.text("Für den Resttank fehlt der Durchschnittsverbrauch. Unten l/100 km eintragen und den Füllstand leer lassen, um die bisherige Strecke mitzuzählen.",14,DriveUi.AMBER));
+            ui.add(box,ui.text("Für den Resttank fehlt der Durchschnitt. Du kannst im Taxometer unter „Kosten bearbeiten“ einen Verbrauch hinterlegen.",14,DriveUi.AMBER));
         if(km>=0 && Double.isFinite(km))ui.add(box,ui.text(Garage.fmt("Seit dem Startwert · %.1f km",km),14,DriveUi.BLUE));
         EditText since=ui.field(box,"Tageszähler seit Volltanken in km","Optional · bei nachgetragenem Volltanken","",8194);
         ui.add(box,ui.text("Mit Tageszähler startet die Schätzung bei einem vollen Tank und zieht die schon gefahrene Strecke ab. Der GPS-Zähler bleibt unverändert.",13,DriveUi.MUTED));
         EditText tank=ui.field(box,"Tankvolumen in l","Optional",db.get(key(db,"tank"),""),8194);
-        EditText rate=ui.field(box,"Verbrauch in l/100 km","Optional · sonst Tankbuchschnitt",db.get(key(db,"consumption"),""),8194);
         CheckBox clear=option(ui,box,"Manuellen Startwert löschen",false);
         String vehicle=db.vehicleArg();
         ui.action(box,"Speichern",DriveUi.GREEN,()->{
             if(!vehicle.equals(db.vehicleArg())){dialog.dismiss();return;}
             if(!tankOnly && !a.settingsAllowed())return;
             String t=tank.getText().toString().trim().replace(',','.');
-            String r=rate.getText().toString().trim().replace(',','.');
             String s=start.getText().toString().trim().replace(',','.');
             String offset=since.getText().toString().trim().replace(',','.');
             if(!offset.isEmpty()){
@@ -151,10 +149,9 @@ final class Comfort {
                 s="100";
             }
             if(!t.isEmpty() && !(number(t)>0 && number(t)<=2000)){tank.setError("Tankgröße prüfen");return;}
-            if(!r.isEmpty() && !(number(r)>0 && number(r)<=200)){rate.setError("Verbrauch prüfen");return;}
             if(!s.isEmpty() && !(number(s)>=0 && number(s)<=100)){start.setError("0 bis 100 % angeben");return;}
             if(cluster!=null)db.set(key(db,"vwCluster"),cluster.isChecked()?"1":"0");
-            db.set(key(db,"tank"),t);db.set(key(db,"consumption"),r);
+            db.set(key(db,"tank"),t);
             if(clear.isChecked())db.set(key(db,"startPercent"),"");
             else if(!s.isEmpty()){
                 db.set(key(db,"startPercent"),s);

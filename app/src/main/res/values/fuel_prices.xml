@@ -1,0 +1,8 @@
+<resources>
+    <string name="price_fields_error">Bitte Sorte, Liter und Kraftstoffbetrag prüfen.</string>
+    <string name="price_select_fuel">Bitte Diesel oder Benzin auswählen.</string>
+    <string name="price_setup">Paperless in den Einstellungen einrichten.</string>
+    <string name="price_loading">Durchsuche Tankbelege …</string>
+    <string name="price_check">Verbindung und Suchfilter prüfen</string>
+    <string name="price_failed">Abruf fehlgeschlagen · %1$s. Der letzte Stand bleibt erhalten.</string>
+</resources>

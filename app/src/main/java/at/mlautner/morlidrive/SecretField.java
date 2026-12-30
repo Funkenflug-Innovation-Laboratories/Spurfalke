@@ -11,6 +11,10 @@ final class SecretField {
     private SecretField(){}
     private static final java.util.Map<Window,Runnable> visible=new java.util.WeakHashMap<>();
 
+    static void entry(DriveUi ui,EditText input,Window window){
+        attach(ui,input,window,null);
+    }
+
     static void attach(DriveUi ui,EditText input,Window window,Callable<String> read,EditText... binding){
         LinearLayout parent=(LinearLayout)input.getParent();
         int at=parent.indexOfChild(input);
@@ -50,6 +54,7 @@ final class SecretField {
             void toggle(){
                 if(value.getVisibility()==View.VISIBLE){run();return;}
                 try{
+                    if(input.length()==0 && read==null){input.setError("Bitte zuerst ausfüllen");return;}
                     String content=input.length()>0?input.getText().toString():read.call();
                     if(content==null || content.isEmpty()){input.setError("Noch kein Zugang gespeichert");return;}
                     Runnable prior=visible.put(window,this);

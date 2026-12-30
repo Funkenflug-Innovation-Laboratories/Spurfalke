@@ -4,6 +4,16 @@ public class TripEngineTest {
   static void check(boolean b,String label){if(!b)throw new AssertionError(label);System.out.println("PASS: "+label);}
   public static void main(String[] args){
     TripEngine e=new TripEngine(); double x=15;
+    TripEngine silent=new TripEngine();
+    silent.obdSpeed(1000,25);
+    check(silent.checkStop(300999)==TripEngine.Event.NONE,"No timeout before five minutes");
+    silent.obdSpeed(301000,12);
+    check(silent.checkStop(301001)==TripEngine.Event.NONE,"New speed restarts the timeout");
+    silent.navigating=true;
+    check(silent.checkStop(601000)==TripEngine.Event.NONE,"Do not split navigation during outages");
+    silent.navigating=false;
+    check(silent.checkStop(601001)==TripEngine.Event.STOP && !silent.active,"End when both sensors go silent");
+    check(silent.checkStop(606000)==TripEngine.Event.NONE,"Only one completion");
     for(int i=0;i<10;i++){e.accept(f(i*1000,x+i*.0001,36,5));}check(!e.active,"No start before 10s");
     check(e.accept(f(10000,x+.001,36,5))==TripEngine.Event.START,"Automatic start at 10s");
     check(e.distanceM>70&&e.distanceM<80,"Pre-start distance included");

@@ -123,6 +123,7 @@ final class BuildingLayer extends Layer {
         if (zoom<16 || minimal) return;
         Canvas canvas=AndroidGraphicFactory.getCanvas(graphics);
         int size=displayModel.getTileSize();
+        bounds=AheadTiles.frameBounds(bounds,zoom,size,origin,graphics.getDimension());
         long world=MercatorProjection.getMapSize(zoom,size);
         double angle=Math.toRadians(rotation.degrees);
         boolean tilted=raised;
