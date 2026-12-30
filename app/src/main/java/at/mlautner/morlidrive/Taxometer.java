@@ -30,15 +30,15 @@ final class Taxometer {
     static String rate(double value){return Double.isFinite(value)?fmt("%.2f l/100 km",value):"–";}
     static void comparison(DriveUi ui,LinearLayout box,ObdFuel.Comparison c){
         ui.add(box,ui.text("Je Quelle zählen nur Abschnitte mit Messwerten. Unterschiedliche Strecken können den Schnitt verändern.",14,MUTED));
-        for(int i=0;i<3;i++){
+        for(int i=0;i<ObdFuel.COUNT;i++){
             LinearLayout card=ui.card(box,ObdFuel.SOURCES[i],BLUE);
             if(c.points[i]==0){ui.add(card,ui.text("Keine Messwerte",15,MUTED));continue;}
             ui.add(card,ui.title(Double.isFinite(c.rate(i))?(i==0?"":"≈ ")+rate(c.rate(i)):"Noch zu wenig Strecke",20,TEXT));
             ui.add(card,ui.text(fmt("%,.2f l  ·  %,.2f km  ·  %,d Messpunkte",c.litres[i],c.km[i],c.points[i]),14,MUTED));
         }
         boolean pair=false;
-        for(int i=0;i<3;i++)for(int j=i+1;j<3;j++){
-            int k=i+j-1;
+        for(int i=0;i<ObdFuel.COUNT;i++)for(int j=i+1;j<ObdFuel.COUNT;j++){
+            int k=ObdFuel.pair(i,j);
             if(c.sharedKm[k]<.25)continue;
             if(!pair)ui.add(box,ui.title("Auf derselben Strecke",17,GREEN));
             pair=true;
@@ -46,6 +46,7 @@ final class Taxometer {
                     100*c.delta[k]/c.sharedKm[k],c.sharedKm[k]),15,TEXT));
         }
         if(!pair)ui.add(box,ui.text("Für eine Differenz müssen zwei Quellen gleichzeitig mindestens 250 m abdecken.",14,MUTED));
+        if(c.points[3]>0)ui.add(box,ui.text("Golf VII TDI · Die Schätzung nutzt die mittlere Einspritzmenge in mg pro Hub und Zylinder sowie die Drehzahl des Vierzylinders.",14,MUTED));
     }
     private void row(LinearLayout card,String title,String value,int color){
         LinearLayout row=ui.row();
@@ -98,12 +99,13 @@ final class Taxometer {
                 ui.add(usage,ui.text(fmt("OBD-Teilstrecken  ·  ≈ %.2f l/100 km. Noch zu wenig Abdeckung für die Gesamtkosten.",100000*o.litres/o.matched),14,AMBER));
             }else ui.add(usage,ui.text("Noch kein belastbarer OBD-Schnitt.",14,AMBER));
             ui.add(usage,ui.text("Alle abgeschlossenen Fahrten. Für den OBD-Schnitt zählen Fahrten ab 250 m Messstrecke mit mindestens 80 % Abdeckung.",13,MUTED));
+            if(o.totalMeters>0)ui.action(usage,"Welche Strecken zählen?",BLUE,()->coverage(o));
             ui.action(usage,"Verbrauch vergleichen",BLUE,()->{
                 LinearLayout details=ui.column();
                 comparison(ui,details,o.comparison);
                 row(details,"Volltankungen",rate(c.bookRate),TEXT);
                 row(details,"Deine Angabe",rate(c.manualRate),MUTED);
-                ui.add(details,ui.text("Für die Kosten gilt zuerst der direkte Durchfluss, dann die Kraftstoffmasse, dann Luftmasse und Lambda. Nur ohne brauchbaren OBD-Schnitt zählen Volltankungen oder zuletzt deine Eingabe.",14,MUTED));
+                ui.add(details,ui.text("Für die Kosten gilt zuerst der direkte Durchfluss, dann die Kraftstoffmasse, danach die Einspritzmenge und zuletzt Luftmasse mit Lambda. Ohne brauchbaren OBD-Schnitt zählen Volltankungen oder deine Eingabe.",14,MUTED));
                 new DriveDialog(a).setTitle("Verbrauch vergleichen").setView(ui.scroll(details)).setNegativeButton("Zurück",null).show();
             });
         }
@@ -138,7 +140,7 @@ final class Taxometer {
                     ObdClient.Snapshot data=ObdClient.latest;
                     if(data!=null && data.adapter.equals(db.obdMac())){
                         ObdFuel.Reading r=data.fuelReading();
-                        for(int i=0;i<3;i++)if(r.flow[i]>=0){
+                        for(int i=0;i<ObdFuel.COUNT;i++)if(r.flow[i]>=0){
                             if(text.length()>0)text.append("\n");
                             text.append(fmt("Live · %s  %.2f l/h",ObdFuel.SOURCES[i],r.flow[i]));
                         }
@@ -175,6 +177,23 @@ final class Taxometer {
         return box;
     }
 
+    private void coverage(ObdFuel data){
+        LinearLayout box=ui.column();
+        ui.add(box,ui.title(fmt("%.2f von %.2f km im Schnitt",data.acceptedMeters/1000,data.totalMeters/1000),20,GREEN));
+        ui.add(box,ui.text(fmt("%d von %d Fahrten mit mindestens 250 m Messstrecke und 80 %% Abdeckung nach Fahrzeit und Strecke.",
+                data.accepted,data.trips.size()),15,TEXT));
+        double missing=data.totalMeters-data.acceptedMeters;
+        for(Map.Entry<String,double[]> line:data.excluded.entrySet()){
+            double[] group=line.getValue();
+            missing-=group[1];
+            LinearLayout card=ui.card(box,line.getKey(),AMBER);
+            ui.add(card,ui.text((group[0]==1?"1 Fahrt":(int)group[0]+" Fahrten")+fmt("  ·  %.2f km",group[1]/1000),15,TEXT));
+        }
+        if(missing>5)ui.add(box,ui.text(fmt("Weitere %.2f km ohne Messwerte innerhalb der gewerteten Fahrten.",missing/1000),14,AMBER));
+        ui.add(box,ui.text("Jede neue Fahrt mit guten Messdaten fließt nach ihrer Strecke ein. Lücken bleiben offen. Für die Kosten einer Fahrt ohne eigenen Wert gilt der aktuelle Durchschnitt.",14,MUTED));
+        new DriveDialog(a).setTitle("OBD-Abdeckung").setView(ui.scroll(box)).setNegativeButton("Zurück",null).show();
+    }
+
     private void field(LinearLayout parent,JSONObject saved,String key,String label,String hint){
         String value=saved.optString(key,"").replace('.',',');
         EditText edit=ui.field(parent,label,hint,value,8194);
@@ -195,6 +214,9 @@ final class Taxometer {
         if(!a.settingsAllowed() || !vehicle.equals(db.vehicleArg()))return;
         fields.clear();
         JSONObject saved=CarCosts.load(db);
+        double legacy=Comfort.number(db.get(Cockpit97.key(db,"consumption"),""));
+        if(legacy>0 && Double.isFinite(legacy))try{saved.put("consumption",legacy);}
+            catch(org.json.JSONException impossible){throw new IllegalStateException(impossible);}
         LinearLayout box=ui.column();
         LinearLayout car=ui.card(box,"Kauf und heutiger Wert",GREEN);
         ui.add(car,ui.text(db.calibrated()?fmt("Aktueller Kilometerstand  ·  %,.1f km",db.odo()):
@@ -246,6 +268,7 @@ final class Taxometer {
             JSONObject result=validated();
             if(result==null)return;
             db.set("taxometer_"+vehicle,result.toString());
+            db.set(Cockpit97.key(db,"consumption"),"");
             dialog.dismiss();
             a.openTaxometer();
         });
@@ -267,6 +290,7 @@ final class Taxometer {
                 if(Double.isNaN(n))continue;
                 if(n==0 && (key.endsWith("Km") || fuel))
                     return invalid(key,"Wert größer als 0 eingeben");
+                if(key.equals("consumption") && n>200)return invalid(key,"Verbrauch prüfen");
                 data.put(key,n);
             }catch(NumberFormatException | org.json.JSONException ex){
                 return invalid(key,"Bitte Betrag oder Kilometer ohne Tausenderpunkte eingeben");

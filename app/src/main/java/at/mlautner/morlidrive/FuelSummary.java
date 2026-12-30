@@ -36,7 +36,7 @@ final class FuelSummary {
             ui.add(card,ui.text("Verbrauch · "+costs.source(),14,MUTED));
         }else{
             ui.add(card,ui.text("Für die Spritkosten fehlt der Verbrauch. Zwei Volltankungen mit Kilometerstand liefern den Durchschnitt.",14,AMBER));
-            ui.action(card,"Verbrauch eintragen",AMBER,()->Comfort.tank(a,db,module::open));
+            ui.action(card,"Verbrauch im Taxometer eintragen",AMBER,()->new Taxometer(a,db).settings());
         }
         ui.action(card,"Paperless sortieren",GREEN,()->show(prices.type,0));
         if(prices.type!=0 && prices.stamp>0 && System.currentTimeMillis()-prices.stamp>6*3600000L){

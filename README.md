@@ -2,7 +2,9 @@
 
 Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
 
-## Android CAR 1.0.2 · Build 23
+## Android CAR 1.0.2 · Build 24
+
+Für den Golf VII mit Dieselprofil vergleicht **Taxometer → Verbrauch vergleichen** auch die Einspritzmenge mit Luftmasse und Lambda. Die App fragt zunächst die [Standardmessgröße A2](https://obd2pid.com/pids) ab. Wenn sie fehlt und die VW-Fahrzeugdaten aktiviert sind, versucht sie den [VW-Messwert 1139](https://github.com/OBDb/Volkswagen-Golf/blob/main/signalsets/v3/default.json). Ob er verfügbar ist, hängt vom Motorsteuergerät ab. Die Schätzung setzt vier Zylinder und einen Viertaktmotor voraus. Sie nutzt nur zeitlich zusammenpassende Messungen. Unter **Welche Strecken zählen?** steht, welche Fahrten und Teilstrecken im Durchschnitt fehlen. Den manuellen Ersatzverbrauch bearbeitest du nur unter **Taxometer → Kosten bearbeiten**.
 
 Die violette Linie zeigt im Cockpit, Vollbild und Navi den gefahrenen Weg der laufenden Fahrt. GPS-Lücken unterbrechen die Linie. Die letzten 3.000 Punkte bleiben für die Live-Karte verfügbar. Die komplette aufgezeichnete Strecke bleibt im Fahrtenbuch.
 

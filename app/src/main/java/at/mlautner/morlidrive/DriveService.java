@@ -230,7 +230,11 @@ public final class DriveService extends android.app.Service implements android.l
             ObdClient.Snapshot data=ObdClient.latest;
             if(obd==null || data==null || !obdMac.equals(data.adapter) || !obdMac.equals(store.obdMac()))data=null;
             boolean recording=Edition.OBD && (engine.navigating || engine.active || fix.kmh>=8) && Telemetry.enabled(store);
-            if(recording)fix.sensors=Telemetry.sample(data,fix.mono);
+            if(recording && data!=null){
+                fix.sensors=Telemetry.sample(data,fix.mono);
+                fix.vwInjection=data.vwAt(fix.mono);
+                fix.injectionFlow=data.injectionFlow(fix.mono);
+            }
             boolean stopped=data!=null && data.stopped();
             TripEngine.Event eventAccept = this.engine.accept(fix,stopped);
             if (!z) {

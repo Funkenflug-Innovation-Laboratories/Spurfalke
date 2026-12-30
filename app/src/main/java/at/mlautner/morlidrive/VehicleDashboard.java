@@ -249,6 +249,7 @@ final class VehicleDashboard {
         else {
             java.util.Set<Integer> ids=new java.util.LinkedHashSet<>();
             for(int id:FIRST)ids.add(id);
+            if(VwCluster.golfTdi(store))ids.add(0xA2);
             ObdClient.Snapshot data=ObdClient.latest;
             unreported=data==null?java.util.Collections.emptySet():data.values.keySet();
             java.util.Set<Integer> channels=displayed==null?unreported:displayed;

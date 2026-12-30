@@ -4,8 +4,10 @@ import android.bluetooth.*;import android.content.*;import android.os.*;import j
 final class ObdClient implements AutoCloseable {
     volatile boolean recordExtra;
     private volatile VwCluster cluster;
+    private volatile boolean golfTdi;
     private long clusterRetry;
     void configureCluster(Store store){
+        golfTdi=mac.equals(store.obdMac()) && VwCluster.golfTdi(store);
         if(!"CAR".equals(BuildConfig.EDITION) || !mac.equals(store.obdMac()) ||
                 !"1".equals(store.get(Cockpit97.key(store,"vwCluster"),"0"))){
             cluster=null;
@@ -15,7 +17,8 @@ final class ObdClient implements AutoCloseable {
         double capacity=Comfort.number(store.get(Cockpit97.key(store,"tank"),"0"));
         if(!(capacity>0 && capacity<=2000))capacity=0;
         VwCluster old=cluster;
-        if(old==null || old.vehicle!=vehicle || old.capacity!=capacity)cluster=new VwCluster(vehicle,capacity);
+        if(old==null || old.vehicle!=vehicle || old.capacity!=capacity || old.golfTdi!=golfTdi)
+            cluster=new VwCluster(vehicle,capacity,golfTdi);
     }
     static volatile long exploreUntil,scanUntil,scannedAt;
     static volatile String diagnostic="";
@@ -35,22 +38,25 @@ final class ObdClient implements AutoCloseable {
         final boolean dieselEstimate;
         final String clusterStatus;
         private final Map<Integer,Previous> previous;
-        private final VwCluster.Reading vwTank,vwOil;
+        private final VwCluster.Reading vwTank,vwOil,vwInjection;
+        final boolean golfTdi;
         Snapshot(Map<Integer,Double> v,Map<Integer,Long> t){this(v,t,"");}
         Snapshot(Map<Integer,Double> v,Map<Integer,Long> t,String mac){this(v,t,mac,Collections.emptyMap());}
         Snapshot(Map<Integer,Double> v,Map<Integer,Long> t,String mac,Map<Integer,String> hex){
             this(v,t,mac,hex,null);
         }
         Snapshot(Map<Integer,Double> v,Map<Integer,Long> t,String mac,Map<Integer,String> hex,VwCluster cluster){
-            this(v,t,mac,hex,cluster,2,false,Collections.emptyMap());
+            this(v,t,mac,hex,cluster,2,false,Collections.emptyMap(),cluster!=null && cluster.golfTdi);
         }
         private Snapshot(Map<Integer,Double> v,Map<Integer,Long> t,String mac,Map<Integer,String> hex,VwCluster cluster,
-                         double lambdaMax,boolean inferDiesel,Map<Integer,Previous> earlier){
+                         double lambdaMax,boolean inferDiesel,Map<Integer,Previous> earlier,boolean golfTdi){
             previous=new HashMap<>(earlier);
             this.lambdaMax=lambdaMax;
             clusterStatus=cluster==null?"":cluster.status();
             vwTank=cluster==null?null:cluster.tank;
             vwOil=cluster==null?null:cluster.oil;
+            this.golfTdi=golfTdi;
+            vwInjection=cluster==null?null:cluster.injection;
             adapter=mac;
             time=SystemClock.elapsedRealtime();
             values=Collections.unmodifiableMap(new HashMap<>(v));
@@ -68,12 +74,35 @@ final class ObdClient implements AutoCloseable {
             Previous before=previous.get(pid);
             return before!=null && before.at<=fix && fix-before.at<=5000?before.value:Double.NaN;
         }
+        private long sampleTime(int pid,long fix){
+            Long at=times.get(pid);
+            if(at!=null && at<=fix)return at;
+            Previous before=previous.get(pid);
+            return before!=null && before.at<=fix?before.at:-1;
+        }
+        double vwAt(long fix){
+            return golfTdi && vwInjection!=null && fix>=vwInjection.at && fix-vwInjection.at<=3000?
+                    vwInjection.value:Double.NaN;
+        }
+        double injectionFlow(long fix){
+            double type=sampleAt(81,fix);
+            if(!golfTdi || Double.isFinite(type) && type!=4)return Double.NaN;
+            long rpmAt=sampleTime(12,fix),at=sampleTime(0xA2,fix);
+            if(rpmAt<0 || fix-rpmAt>3000)return Double.NaN;
+            double mg=sampleAt(0xA2,fix);
+            if(!(mg>=0 && mg<=150) || at<0 || fix-at>3000 || Math.abs(rpmAt-at)>1500){
+                mg=vwAt(fix);
+                if(!Double.isFinite(mg) || Math.abs(rpmAt-vwInjection.at)>1500)return Double.NaN;
+            }
+            return ObdFuel.fromInjection(mg,sampleAt(12,fix));
+        }
         // Standard PID 5E has priority. Keep estimates separate from reported PID values.
         ObdFuel.Reading fuelReading(){
             double direct=Double.isFinite(get(0x5E)) && recent(0x5E)?get(0x5E):Double.NaN;
             // A compression-ignition monitor permits a labelled diesel estimate
             // if the ECU does not advertise fuel type. Never synthesize PID 51.
-            double type=dieselEstimate && fresh(1)?4:get(0x51);
+            double type=get(0x51);
+            if(!Double.isFinite(type) && (golfTdi || dieselEstimate && fresh(1)))type=4;
             if(type!=1 && type!=4)return new ObdFuel.Reading(direct,Double.NaN,Double.NaN);
             double density=type==1?745:832;
             double mass=get(0x9D);
@@ -90,7 +119,7 @@ final class ObdClient implements AutoCloseable {
                     break;
                 }
             }
-            return new ObdFuel.Reading(direct,fromMass,estimate);
+            return new ObdFuel.Reading(direct,fromMass,estimate,type==4?injectionFlow(SystemClock.elapsedRealtime()):Double.NaN);
         }
         double litresPerHour(){return fuelReading().selected();}
         private boolean recent(int pid){return SystemClock.elapsedRealtime()-times.get(pid)<=3000;}
@@ -110,12 +139,18 @@ final class ObdClient implements AutoCloseable {
         }
         double get(int p){return fresh(p)?values.getOrDefault(p,Double.NaN):Double.NaN;}
         VwCluster.Reading alternative(int p){
+            if(p==0xA2)return Double.isFinite(vwAt(SystemClock.elapsedRealtime())) && !Double.isFinite(get(p))?vwInjection:null;
             VwCluster.Reading r=p==0x2F?vwTank:p==0x5C?vwOil:null;
             return r!=null && r.fresh(SystemClock.elapsedRealtime()) && !Double.isFinite(get(p))?r:null;
         }
         double display(int p){
+            if(p==0xA2 && !recentInjection(p))return vwAt(SystemClock.elapsedRealtime());
             VwCluster.Reading r=alternative(p);
             return r==null?get(p):r.value;
+        }
+        private boolean recentInjection(int pid){
+            double mg=get(pid);
+            return mg>=0 && mg<=150 && recent(pid);
         }
     }
     static String tankLabel(Snapshot data){
@@ -123,7 +158,7 @@ final class ObdClient implements AutoCloseable {
         if(Double.isFinite(value))return Garage.fmt("%.0f %%",value)+(data.alternative(0x2F)==null?"":" · VW");
         return data==null?"OBD offline":"Kein Messwert";
     }
-    static boolean priority(int pid){return pid==0x2F || pid==0x5C || pid==0x5E || pid==0x9D;}
+    static boolean priority(int pid){return pid==0x2F || pid==0x5C || pid==0x5E || pid==0x9D || pid==0xA2;}
     static boolean pollPid(int pid,Set<Integer> reported,boolean probed){
         if(!ObdCodec.dataPid(pid))return false;
         if(reported==null)return ObdCodec.find(pid)!=null;
@@ -138,6 +173,7 @@ final class ObdClient implements AutoCloseable {
         private final Map<Integer,Integer> misses=new HashMap<>();
         private final Map<Integer,Previous> previous=new HashMap<>();
         final ObdCodec.Ranges ranges;
+        boolean golfTdi;
         private final boolean inferDiesel;
         Readings(){this(null);}
         Readings(Set<Integer> reported){
@@ -145,7 +181,8 @@ final class ObdClient implements AutoCloseable {
             inferDiesel=reported!=null && reported.contains(1) && !reported.contains(0x51);
         }
         Snapshot snapshot(String mac,VwCluster cluster){
-            return new Snapshot(values,times,mac,raw,cluster,ranges.lambdaMax(),inferDiesel,previous);
+            return new Snapshot(values,times,mac,raw,cluster,ranges.lambdaMax(),inferDiesel,previous,
+                    golfTdi || cluster!=null && cluster.golfTdi);
         }
 
         boolean accept(int p,String response,long now){
@@ -161,6 +198,7 @@ final class ObdClient implements AutoCloseable {
                 return true;
             }
             double v=ranges.decode(hex,p);
+            if(p==0xA2 && !(v>=0 && v<=150)){v=Double.NaN;hex=Collections.emptyList();}
             boolean slow=p==0x2F || p==0x5C;
             if(Double.isFinite(v) || !hex.isEmpty() && !slow){
                 if(Double.isFinite(v) && values.containsKey(p))previous.put(p,new Previous(times.get(p),values.get(p)));
@@ -263,7 +301,11 @@ final class ObdClient implements AutoCloseable {
                 diagnostic=Faults.decode(exchange(s,in,out,"03",8000));
                 scannedAt=SystemClock.elapsedRealtime();
             }
-            Set<Integer> poll=new LinkedHashSet<>(Arrays.asList(0x0D,0x0C,0x4F,0x50,0x05,0x42,0x2F,0x5C,0x5E,0x04,0x0F,0x11));
+            readings.golfTdi=golfTdi;
+            Set<Integer> poll=new LinkedHashSet<>();
+            poll.add(0x0D);
+            if(golfTdi || supported!=null && supported.contains(0xA2))poll.add(0xA2);
+            poll.addAll(Arrays.asList(0x0C,0x4F,0x50,0x05,0x42,0x2F,0x5C,0x5E,0x04,0x0F,0x11));
             if(supported!=null && supported.contains(0xA6))poll.add(0xA6);
             if(supported!=null && supported.contains(0x0B) && supported.contains(0x33)){
                 poll.add(0x0B);
@@ -298,6 +340,13 @@ final class ObdClient implements AutoCloseable {
                 if(closed)break;
                 timedOut.remove(p);
                 boolean received=readings.accept(p,response,SystemClock.elapsedRealtime());
+                if(p==0x0C && received && values.getOrDefault(12,0d)>0 && current!=null && current==cluster &&
+                        current.golfTdi && golfTdi && !readings.hasRecent(0xA2,SystemClock.elapsedRealtime()) &&
+                        SystemClock.elapsedRealtime()>=clusterRetry){
+                    clusterRetry=SystemClock.elapsedRealtime()+120000;
+                    current.pollInjection(cmd->exchange(s,in,out,cmd,3000),SystemClock.elapsedRealtime());
+                    clusterRetry=0;
+                }
                 latest=readings.snapshot(mac,current==cluster?current:null);
                 if(received){
                     double v=values.getOrDefault(p,Double.NaN);

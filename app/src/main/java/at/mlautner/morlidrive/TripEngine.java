@@ -6,6 +6,7 @@ public final class TripEngine {
     public enum Event { NONE, START, STOP }
     public static final class Fix {
         double[] sensors;
+        double vwInjection=Double.NaN,injectionFlow=Double.NaN;
         double measuredCourse=Double.NaN;
         public final long mono, wall; public final double lat, lon, kmh, accuracy;
         public Fix(long mono,long wall,double lat,double lon,double kmh,double accuracy){this.mono=mono;this.wall=wall;this.lat=lat;this.lon=lon;this.kmh=kmh;this.accuracy=accuracy;}

@@ -9,6 +9,14 @@ import java.util.*;
 
 final class SensorReport {
     static final int SAVE=1010;
+    private static final String[] EXTRA={"vw_injection","injection_lph"};
+    private static final ObdCodec.Signal[] EXTRA_SIGNALS={
+        new ObdCodec.Signal(-1,"VW · Einspritzmenge","mg/Hub",2,2,0,150),
+        new ObdCodec.Signal(-2,"Verbrauch aus Einspritzmenge","l/h",0,2,0,60)
+    };
+    private static ObdCodec.Signal signal(int i){
+        return i<Telemetry.PIDS.length?ObdCodec.find(Telemetry.PIDS[i]):EXTRA_SIGNALS[i-Telemetry.PIDS.length];
+    }
     static final class Stat {
         int n;
         double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY,sum;
@@ -21,7 +29,7 @@ final class SensorReport {
     static final class Summary {
         int points,withData,moving,movingWithData;
         boolean ongoing;
-        final Stat[] stats=new Stat[Telemetry.KEYS.length];
+        final Stat[] stats=new Stat[Telemetry.KEYS.length+EXTRA.length];
     }
 
     static Stat[] read(Store db,String vehicle,String trip,Writer out)throws IOException{
@@ -35,7 +43,7 @@ final class SensorReport {
         StringBuilder cols=new StringBuilder("p.time");
         for(int i=0;i<stats.length;i++){
             stats[i]=new Stat();
-            cols.append(",s.").append(Telemetry.KEYS[i]);
+            cols.append(",s.").append(i<Telemetry.KEYS.length?Telemetry.KEYS[i]:EXTRA[i-Telemetry.KEYS.length]);
         }
         try(Cursor c=db.getReadableDatabase().rawQuery("SELECT "+cols+",t.ended,p.kmh"+
                 " FROM trips t JOIN points p ON t.id=p.trip LEFT JOIN samples s ON s.point=p.id"+
@@ -44,8 +52,8 @@ final class SensorReport {
             if(out!=null){
                 if(c.getCount()==0)throw new IOException();
                 out.write("\ufeffZeit UTC");
-                for(int pid:Telemetry.PIDS){
-                    ObdCodec.Signal sig=ObdCodec.find(pid);
+                for(int i=0;i<stats.length;i++){
+                    ObdCodec.Signal sig=signal(i);
                     out.write(";"+sig.name+" ["+sig.unit+"]");
                 }
                 out.write("\r\n");
@@ -93,7 +101,7 @@ final class SensorReport {
                     if(summary.moving>0)ui.add(box,ui.text("Ab 3 km/h laut GPS · "+summary.movingWithData+" von "+summary.moving+" Punkten mit OBD-Daten",15,DriveUi.GREEN));
                     ui.add(box,ui.text("Mittelwerte je GPS-Punkt. Lücken zählen nicht als null.",14,DriveUi.MUTED));
                     if(summary.ongoing)ui.add(box,ui.text("Fahrt läuft · Zwischenstand beim Öffnen. CSV nach Fahrtende verfügbar.",14,DriveUi.BLUE));
-                    if(flows.points[0]+flows.points[1]+flows.points[2]>0){
+                    if(java.util.Arrays.stream(flows.points).sum()>0){
                         ui.action(box,"Verbrauch dieser Fahrt vergleichen",DriveUi.BLUE,()->{
                             LinearLayout details=ui.column();
                             Taxometer.comparison(ui,details,flows);
@@ -103,7 +111,7 @@ final class SensorReport {
                     for(int i=0;i<stats.length;i++){
                         Stat r=stats[i];
                         if(r.n==0)continue;
-                        ObdCodec.Signal sig=ObdCodec.find(Telemetry.PIDS[i]);
+                        ObdCodec.Signal sig=signal(i);
                         LinearLayout card=ui.card(box,sig.name,DriveUi.TEXT);
                         String f="%."+Math.max(1,sig.decimals)+"f";
                         ui.add(card,ui.title(Logbook.fmt("Ø "+f+" "+sig.unit.replace("%","%%"),r.sum/r.n),20,DriveUi.BLUE));

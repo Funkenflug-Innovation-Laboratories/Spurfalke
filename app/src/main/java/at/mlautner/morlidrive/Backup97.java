@@ -71,7 +71,8 @@ final class Backup97 {
                 try(Cursor cur=db.rawQuery("SELECT * FROM "+table+" LIMIT 0",null)){
                     String[] keys=cur.getColumnNames();
                     int count=rows.readInt();
-                    if(table.equals("samples") && (count==7 || count==49) && count<=keys.length)keys=java.util.Arrays.copyOf(keys,count);
+                    if(table.equals("samples") && (count==7 || count==49 || count==Telemetry.KEYS.length+1)
+                            && count<=keys.length)keys=java.util.Arrays.copyOf(keys,count);
                     if(keys.length!=count)throw new IOException(table+" columns "+count+" vs "+keys.length);
                     for(String key:keys)if(!key.equals(rows.readUTF()))throw new IOException();
                     Set<String> reals=new HashSet<>();

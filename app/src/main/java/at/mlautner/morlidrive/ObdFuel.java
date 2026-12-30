@@ -6,25 +6,35 @@ import java.util.*;
 
 /** Fuel integral over adjacent stored samples of one trip. No gap is treated as zero flow. */
 final class ObdFuel {
-    static final String[] SOURCES={"Direkt","Kraftstoffmasse","Luftmasse + Lambda"};
+    static final String[] SOURCES={"Direkt","Kraftstoffmasse","Luftmasse + Lambda","Einspritzmenge + Drehzahl"};
+    static final int COUNT=SOURCES.length,PAIRS=COUNT*(COUNT-1)/2;
+    static int pair(int first,int second){return second*(second-1)/2+first;}
     static int type(int family){return family==FuelArchive.DIESEL?4:family==FuelArchive.PETROL?1:0;}
     static double valid(double flow){return flow>=0 && flow<=60?flow:Double.NaN;}
     static double fromMass(double grams,int type){
         return type==4 || type==1?valid(grams*3600/(type==4?832:745)):Double.NaN;
     }
-    /** Three independent estimates in l/h. Zero is a valid measurement. */
+    // Four-cylinder four-stroke Golf TDI. mg per cylinder cycle, two crank revolutions per cycle.
+    static double fromInjection(double mg,double rpm){
+        if(!(mg>=0 && mg<=150 && rpm>0 && rpm<=6000))return Double.NaN;
+        return valid(mg*rpm*4*60/(2*1000*832));
+    }
+    /** Independent fuel rates in l/h. Zero is a valid measurement. */
     static final class Reading {
         final double[] flow;
         final int best;
         Reading(double direct,double mass,double air){
-            flow=new double[]{valid(direct),valid(mass),valid(air)};
-            best=flow[0]>=0?0:flow[1]>=0?1:flow[2]>=0?2:-1;
+            this(direct,mass,air,Double.NaN);
+        }
+        Reading(double direct,double mass,double air,double injection){
+            flow=new double[]{valid(direct),valid(mass),valid(air),valid(injection)};
+            best=flow[0]>=0?0:flow[1]>=0?1:flow[3]>=0?3:flow[2]>=0?2:-1;
         }
         double selected(){return best<0?Double.NaN:flow[best];}
-        static Reading recorded(double direct,double grams,double air,double front,double other,int type){
+        static Reading recorded(double direct,double grams,double air,double front,double other,int type,double injection){
             double estimate=fromAir(air,front,type);
             if(!Double.isFinite(estimate))estimate=fromAir(air,other,type);
-            return new Reading(direct,fromMass(grams,type),estimate);
+            return new Reading(direct,fromMass(grams,type),estimate,injection);
         }
         static double sensor(TripEngine.Fix fix,int pid){
             if(fix.sensors!=null)for(int i=0;i<Telemetry.PIDS.length && i<fix.sensors.length;i++)
@@ -34,7 +44,7 @@ final class ObdFuel {
         static Reading recorded(TripEngine.Fix fix,int fallback){
             double type=sensor(fix,81);
             return recorded(sensor(fix,94),sensor(fix,157),sensor(fix,16),sensor(fix,36),sensor(fix,52),
-                    Double.isFinite(type)?(int)type:fallback);
+                    Double.isFinite(type)?(int)type:fallback,fix.injectionFlow);
         }
     }
     /** Main thread only, updated on each GPS fix, including the trip start buffer. */
@@ -58,25 +68,27 @@ final class ObdFuel {
         }
     }
     static final class Comparison {
-        final double[] km=new double[3],litres=new double[3],sharedKm=new double[3],delta=new double[3];
-        final long[] points=new long[3];
+        final double[] km=new double[COUNT],litres=new double[COUNT],sharedKm=new double[PAIRS],delta=new double[PAIRS];
+        final long[] points=new long[COUNT];
         void add(Comparison c){
-            for(int i=0;i<3;i++){
+            for(int i=0;i<COUNT;i++){
                 km[i]+=c.km[i];litres[i]+=c.litres[i];points[i]+=c.points[i];
+            }
+            for(int i=0;i<PAIRS;i++){
                 sharedKm[i]+=c.sharedKm[i];delta[i]+=c.delta[i];
             }
         }
         void interval(Reading before,Reading after,double seconds,double meters){
-            for(int i=0;i<3;i++){
+            for(int i=0;i<COUNT;i++){
                 double sum=before.flow[i]+after.flow[i];
                 if(!Double.isFinite(sum))continue;
                 km[i]+=meters/1000;
                 litres[i]+=sum*seconds/7200;
                 // Compare pairs only on exactly the same GPS intervals.
-                for(int j=i+1;j<3;j++){
+                for(int j=i+1;j<COUNT;j++){
                     double other=before.flow[j]+after.flow[j];
                     if(!Double.isFinite(other))continue;
-                    int k=i+j-1;
+                    int k=pair(i,j);
                     sharedKm[k]+=meters/1000;
                     delta[k]+=(other-sum)*seconds/7200;
                 }
@@ -89,7 +101,7 @@ final class ObdFuel {
         long ended;
         final Comparison comparison=new Comparison();
         double matched,litres,idleLitres,observedSeconds,movingSeconds;
-        int points,direct,mass,air;
+        int points,direct,mass,air,injection,withObd;
         TripEngine.Fix previous;
         Reading last;
         Trip(double meters){this.meters=meters;}
@@ -99,10 +111,11 @@ final class ObdFuel {
         void accept(TripEngine.Fix f,Reading reading){
             points++;
             double flow=reading.selected();
-            for(int i=0;i<3;i++)if(reading.flow[i]>=0)comparison.points[i]++;
+            for(int i=0;i<COUNT;i++)if(reading.flow[i]>=0)comparison.points[i]++;
             if(reading.best==0)direct++;
             if(reading.best==1)mass++;
             if(reading.best==2)air++;
+            if(reading.best==3)injection++;
             if(previous!=null){
                 double lastFlow=last.selected();
                 double dt=(f.wall-previous.wall)/1000d;
@@ -130,8 +143,19 @@ final class ObdFuel {
             return Math.round(matched)>=250 && meters>0 && matched+.001>=meters*.80 && matched<=meters*1.10
                     && movingSeconds>0 && observedSeconds>=movingSeconds*.80 && rate()>0 && rate()<=100;
         }
+        String exclusion(){
+            if(usable())return "";
+            if(points==0)return "Keine GPS-Punkte";
+            if(withObd==0 && direct+mass+air+injection==0)return "Keine OBD-Messpunkte";
+            if(direct+mass+air+injection==0)return "OBD ohne berechenbaren Verbrauch";
+            if(Math.round(matched)<250)return "Weniger als 250 m Messstrecke";
+            if(matched+.001<meters*.80 || movingSeconds<=0 || observedSeconds<movingSeconds*.80)
+                return "Weniger als 80 % Abdeckung";
+            return "Strecke oder Verbrauch unplausibel";
+        }
     }
     final Map<Long,Trip> trips=new HashMap<>();
+    final Map<String,double[]> excluded=new LinkedHashMap<>();
     final Comparison comparison=new Comparison();
     private String profile="";
     private String signature="";
@@ -153,7 +177,10 @@ final class ObdFuel {
             acceptedMeters+=t.matched;
             acceptedLitres+=t.litres;
             idle+=t.idleLitres;
-            estimated|=t.mass+t.air>0;
+            estimated|=t.mass+t.air+t.injection>0;
+        }else{
+            double[] group=excluded.computeIfAbsent(t.exclusion(),k->new double[2]);
+            group[0]++;group[1]+=t.meters;
         }
     }
     double average(){return acceptedMeters>0?acceptedLitres*100000/acceptedMeters:Double.NaN;}
@@ -190,14 +217,15 @@ final class ObdFuel {
     }
     static Trip readTrip(Store db,long id,double meters,int fallback){
         Trip trip=new Trip(meters);
-        String sql="SELECT p.time,p.lat,p.lon,p.kmh,s.flow,s.pid_157,s.pid_16,s.pid_36,s.pid_52,s.pid_81 "+
+        String sql="SELECT p.time,p.lat,p.lon,p.kmh,s.flow,s.pid_157,s.pid_16,s.pid_36,s.pid_52,s.pid_81,s.injection_lph,s.point "+
                 "FROM points p LEFT JOIN samples s ON s.point=p.id WHERE p.trip=? ORDER BY p.time,p.id";
         try(Cursor c=db.getReadableDatabase().rawQuery(sql,new String[]{Long.toString(id)})){
             while(c.moveToNext()){
                 long time=c.getLong(0);
                 TripEngine.Fix f=new TripEngine.Fix(time,time,c.getDouble(1),c.getDouble(2),c.getDouble(3),1);
+                if(!c.isNull(11))trip.withObd++;
                 trip.accept(f,Reading.recorded(value(c,4),value(c,5),value(c,6),value(c,7),value(c,8),
-                        c.isNull(9)?fallback:c.getInt(9)));
+                        c.isNull(9)?fallback:c.getInt(9),value(c,10)));
             }
         }
         return trip;

@@ -8,6 +8,7 @@ final class VwCluster {
     interface Link { String send(String command) throws IOException; }
     final long vehicle;
     final double capacity;
+    final boolean golfTdi;
     private boolean checked,unavailable;
     private enum Fuel {
         CLUSTER("2206",false,1,1), CLUSTER_FINE("229A",false,2,8),
@@ -25,12 +26,16 @@ final class VwCluster {
     private long nextTank,nextOil;
     private int oilMisses;
     Reading tank,oil;
+    Reading injection;
+    private long nextInjection;
+    private String injectionState="";
     private String problem="",fuelState="",oilState="";
 
     String status(){
         if(!problem.isEmpty())return problem;
-        if(fuelState.isEmpty() && oilState.isEmpty())return "";
-        return "VW · "+fuelState+(!fuelState.isEmpty() && !oilState.isEmpty()?" · ":"")+oilState;
+        java.util.List<String> parts=new java.util.ArrayList<>();
+        for(String part:new String[]{fuelState,oilState,injectionState})if(!part.isEmpty())parts.add(part);
+        return parts.isEmpty()?"":"VW · "+String.join(" · ",parts);
     }
 
     private static String missing(String response){
@@ -41,8 +46,17 @@ final class VwCluster {
     }
 
     VwCluster(long vehicle,double capacity){
+        this(vehicle,capacity,false);
+    }
+    VwCluster(long vehicle,double capacity,boolean golfTdi){
         this.vehicle=vehicle;
         this.capacity=capacity;
+        this.golfTdi=golfTdi;
+    }
+    static boolean golfTdi(Store db){
+        String model=db.get(Cockpit97.key(db,"model"),"");
+        return "CAR".equals(BuildConfig.EDITION) && FuelArchive.family(FuelArchive.selection(db))==FuelArchive.DIESEL
+                && (model.equals("golf7") || model.equals("golf7-variant") || model.equals("golf7-gtd"));
     }
 
     static final class Reading {
@@ -152,11 +166,45 @@ final class VwCluster {
         source=Fuel.CLUSTER;
         problem=fuelState=oilState="";
         tank=oil=null;
+        injection=null;injectionState="";nextInjection=0;
         oilMisses=0;
         nextTank=nextOil=0;
     }
 
     private static boolean ok(String reply){return "OK".equalsIgnoreCase(reply.trim());}
+
+    // Golf VII diesel, mean injection quantity (not the individual cylinder corrections).
+    // The adapter must confirm both directed CAN addresses before the read.
+    void pollInjection(Link link,long now)throws IOException{
+        if(!golfTdi || unavailable || now<nextInjection)return;
+        nextInjection=now+30000;
+        if(!checked){
+            if(!link.send("ATDPN").trim().matches("(?i)A?6"))return;
+            checked=true;
+        }
+        if(!ok(link.send("ATSH7E0")))return;
+        boolean filter=false;
+        try{
+            filter=ok(link.send("ATCRA7E8"));
+            if(!filter)return;
+            String answer=link.send("221139");
+            int raw=readValue(answer,"1139",2,"7E8");
+            double mg=(short)raw*.01;
+            if(raw>=0 && mg>=0 && mg<=150){
+                injection=new Reading(mg,android.os.SystemClock.elapsedRealtime(),"VW · mittlere Einspritzmenge");
+                injectionState="Einspritzmenge gelesen";
+                nextInjection=now+750;
+            }else{
+                injection=null;
+                injectionState="Einspritzmenge "+missing(answer);
+                if(answer.toUpperCase(Locale.ROOT).replaceAll("\\s","").contains("7F22"))nextInjection=Long.MAX_VALUE;
+            }
+        }finally{
+            boolean restored=ok(link.send("ATSH7DF"));
+            if(filter)restored&=ok(link.send("ATCRA"));
+            if(!restored)throw new IOException("OBD-Standardadresse nicht bestätigt");
+        }
+    }
 
     void poll(Link link,long now,boolean needTank,boolean needOil)throws IOException{
         boolean fuel=needTank && source!=null && capacity>0 && now>=nextTank;

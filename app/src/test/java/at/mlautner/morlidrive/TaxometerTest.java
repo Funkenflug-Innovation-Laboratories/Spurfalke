@@ -110,4 +110,32 @@ public class TaxometerTest {
             }
         }
     }
+    @Test public void manualConsumptionMovesToTaxometerOnly(){
+        try(Store db=new Store(RuntimeEnvironment.getApplication())){
+            db.set("intro_seen","true");
+            db.set("offline_only","true");
+            String key=Cockpit97.key(db,"consumption");
+            db.set(key,"7.5");
+            try(org.robolectric.android.controller.ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).create().start()){
+                MainActivity a=controller.get();
+                Comfort.tank(a,db,()->{});
+                AlertDialog tank=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+                List<EditText> fields=new ArrayList<>();
+                collect(tank.getWindow().getDecorView(),fields);
+                assertEquals(3,fields.size());
+                tank.dismiss();
+                assertEquals(7.5,CarCosts.read(db).manualRate,0);
+                fields.clear();
+                new Taxometer(a,db).settings();
+                AlertDialog editor=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+                collect(editor.getWindow().getDecorView(),fields);
+                assertEquals("7,5",fields.get(10).getText().toString());
+                fields.get(10).setText("6,8");
+                editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                assertEquals("",db.get(key,""));
+                assertEquals(6.8,CarCosts.read(db).manualRate,.0001);
+                assertEquals(.068,new Cockpit97(db).consumption,.0001);
+            }
+        }
+    }
 }
