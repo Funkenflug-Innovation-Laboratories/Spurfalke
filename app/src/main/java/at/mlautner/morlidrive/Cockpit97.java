@@ -49,7 +49,8 @@ final class Cockpit97 {
     final boolean reverse;
     final Store db;
     double tank;
-    double rate,startKm,startLitres,consumption;
+    double startKm,startLitres,consumption;
+    String vehicle;
     boolean calibratedStart;
     double manualPercent;
     double fallbackPercent(){
@@ -83,10 +84,12 @@ final class Cockpit97 {
     void recalc(){
         tank=Comfort.number(db.get(key(db,"tank"),"0"));
         if(!Double.isFinite(tank))tank=0;
-        Logbook.Rate r=new Logbook.Rate(db.query("SELECT odo,full,liters,total FROM fuel WHERE vehicle_id=? ORDER BY time,id",db.vehicleArg()));
-        rate=r.km>0?r.litres/r.km:0;
+        vehicle=db.vehicleArg();
+        double obd=ObdFuel.current(db,FuelArchive.selection(db)).average();
+        Logbook.Rate r=new Logbook.Rate(db.query("SELECT odo,full,liters,total FROM fuel WHERE vehicle_id=? ORDER BY time,id",vehicle));
         double manual=Comfort.number(db.get(key(db,"consumption"),""));
-        consumption=manual>0?manual/100:rate;
+        if(!(manual>0))manual=CarCosts.load(db).optDouble("consumption");
+        consumption=obd>0?obd/100:r.km>0 && r.litres>0?r.litres/r.km:manual>0?manual/100:0;
         double percent=Comfort.number(db.get(key(db,"startPercent"),""));
         manualPercent=percent;
         long time=(long)Comfort.number(db.get(key(db,"startTime"),"0"));
@@ -134,7 +137,11 @@ final class Cockpit97 {
             if(!Double.isFinite(flow))return "–";
             return (data.estimatedFlow()?"≈ ":"")+Telemetry.instant(flow,data.get(13));
         }
-        if(index==9)return rate>0?Garage.fmt("%.1f l/100 km",rate*100):"Tankdaten fehlen";
+        if(index==9){
+            double live=DriveService.fuel.rate(vehicle);
+            return live>0?Garage.fmt("≈ %.1f l/100 km",live):
+                    consumption>0?Garage.fmt("%.1f l/100 km",consumption*100):"Tankdaten fehlen";
+        }
         if(index==10){
             double t=data==null?Double.NaN:data.get(5);
             return Double.isFinite(t)?Garage.fmt("%.0f °C · %s",t,t<50?"kalt":t<80?"wärmt":"warm"):"–";

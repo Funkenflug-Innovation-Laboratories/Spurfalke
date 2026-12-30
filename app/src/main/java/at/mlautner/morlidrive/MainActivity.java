@@ -22,6 +22,7 @@ public final class MainActivity extends android.app.Activity {
     }
     private DawarichSettings dawarich;
     private android.view.View drivePage;
+    private boolean wasRecording;
     private boolean driveShown;
     private DriveMap fullMap;
     private GuidanceBar directions, fullDirections;
@@ -290,6 +291,7 @@ public final class MainActivity extends android.app.Activity {
         }else if(layout97!=null)layout97.recalc();
         this.vehicleTitle.setText(vehicleCaption());
         show(MainActivity.Area.DRIVE, this.drivePage, null);
+        ObdFuel.prepare(this,store,drivePage,layout97::recalc);
         refresh();
     }
 
@@ -1634,6 +1636,11 @@ public final class MainActivity extends android.app.Activity {
             return;
         }
         if (this.driveShown) {
+            if(wasRecording && !DriveService.driving){
+                layout97.recalc();
+                ObdFuel.prepare(this,store,drivePage,layout97::recalc);
+            }
+            wasRecording=DriveService.driving;
             TripEngine.Fix fix = DriveService.latest;
             boolean zFresh = fresh();
             speed.refreshSpeed();

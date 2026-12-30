@@ -53,7 +53,7 @@ public final class NasJob extends JobService {
         ApiCredentials keys=new ApiCredentials(a,"nasLogin");
         BackupPassword passwords=new BackupPassword(a);
         ui.add(box,ui.text(p.getString("status","Aus")+(p.getBoolean("on",false)?" · "+p.getString("wifi",""):""),15,DriveUi.GREEN));
-        ui.add(box,ui.text("Im Heim-WLAN einschalten. Nach Fahrtende wird eine verschlüsselte Kopie aller Fahrzeuge mit Fahrten, Positionen, Tankbuch und Sensordaten gespeichert. Für die Wiederherstellung das separate Sicherungspasswort aufbewahren.",14,DriveUi.TEXT));
+        ui.add(box,ui.text("Nur im gespeicherten Heim-WLAN ohne VPN. Nach Fahrtende sichert die App Fahrzeuge, Fahrten, Positionen, Tankbuch und aufgezeichnete OBD-Messwerte verschlüsselt. Bei fehlender Verbindung versucht sie es später erneut.",14,DriveUi.TEXT));
         EditText dest=ui.field(box,"Existierender SMB-Ordner","IP/Freigabe/Ordner",p.getString("dest",""),1);
         EditText user=ui.field(box,"NAS-Benutzer","Mit Schreib- und Leserechten","",1);
         EditText pass=ui.field(box,"NAS-Passwort","","",129);
@@ -212,9 +212,9 @@ public final class NasJob extends JobService {
                     retry=false;
                     status="Geprüft · "+java.text.DateFormat.getDateTimeInstance().format(new Date())
                             +" · Versuch "+report.attempts+(report.first.isEmpty()?"":" · zuvor "+report.first);
-                }
+                }else if(!DriveService.driving)status="Wartet auf gespeichertes WLAN ohne VPN";
             }catch(SmbAuthException e){status="NAS-Zugang prüfen und erneut sichern";retry=false;}
-            catch(Exception | LinkageError e){status="Sicherung fehlgeschlagen · "+report.reason(e);}
+            catch(Exception | LinkageError e){status="Sicherung ausstehend · neuer Versuch folgt · "+report.reason(e);}
             synchronized(this){
                 if(current!=job)return;
                 current=null;p.edit().putString("status",status).apply();jobFinished(job,retry);

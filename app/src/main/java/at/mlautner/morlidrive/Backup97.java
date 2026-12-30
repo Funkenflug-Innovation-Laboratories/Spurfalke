@@ -99,5 +99,6 @@ final class Backup97 {
             store.selectVehicle((long)store.sum("SELECT min(id) FROM vehicles"));
             db.setTransactionSuccessful();
         }finally{db.endTransaction();Arrays.fill(clear,(byte)0);}
+        ObdFuel.invalidate();
     }
 }

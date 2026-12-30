@@ -135,7 +135,7 @@ final class Comfort {
         EditText since=ui.field(box,"Tageszähler seit Volltanken in km","Optional · bei nachgetragenem Volltanken","",8194);
         ui.add(box,ui.text("Mit Tageszähler startet die Schätzung bei einem vollen Tank und zieht die schon gefahrene Strecke ab. Der GPS-Zähler bleibt unverändert.",13,DriveUi.MUTED));
         EditText tank=ui.field(box,"Tankvolumen in l","Optional",db.get(key(db,"tank"),""),8194);
-        EditText rate=ui.field(box,"Verbrauch in l/100 km","Optional · sonst Tankbuchschnitt",db.get(key(db,"consumption"),""),8194);
+        EditText rate=ui.field(box,"Ersatzverbrauch in l/100 km",Edition.OBD?"Nur ohne OBD und Tankbuch":"Nur ohne Tankbuch",db.get(key(db,"consumption"),""),8194);
         CheckBox clear=option(ui,box,"Manuellen Startwert löschen",false);
         String vehicle=db.vehicleArg();
         ui.action(box,"Speichern",DriveUi.GREEN,()->{

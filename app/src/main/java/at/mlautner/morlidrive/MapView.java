@@ -246,7 +246,7 @@ final class MapView extends android.view.View {
         }
         warmLocal(dX,dY);
         this.line.reset();
-        if(RouteOverlay.active==null && NavTools.prefs(getContext()).getBoolean("trail",false))for (int i4 = 0; i4 < this.trace.size(); i4++) {
+        if(NavTools.showTrail(getContext()))for (int i4 = 0; i4 < this.trace.size(); i4++) {
             TripEngine.Fix fix = this.trace.get(i4);
             float fX = (float) (x(fix.lon) - dX);
             float fY = (float) (y(fix.lat) - dY);
@@ -256,8 +256,11 @@ final class MapView extends android.view.View {
                 this.line.lineTo(fX, fY);
             }
         }
-        this.paint.setColor(-8141313);
+        this.paint.setColor(TrailLayer.EDGE);
         this.paint.setStyle(android.graphics.Paint.Style.STROKE);
+        this.paint.setStrokeWidth(6*density);
+        canvas.drawPath(this.line, this.paint);
+        this.paint.setColor(TrailLayer.COLOR);
         this.paint.setStrokeWidth(4*density);
         canvas.drawPath(this.line, this.paint);
         this.paint.setStyle(android.graphics.Paint.Style.FILL);

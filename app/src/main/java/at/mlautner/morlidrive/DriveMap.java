@@ -4,17 +4,14 @@ import android.app.Activity;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-import java.util.ArrayList;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.mapsforge.core.graphics.Paint;
-import org.mapsforge.core.graphics.Style;
 import org.mapsforge.core.model.LatLong;
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory;
 import org.mapsforge.map.layer.GroupLayer;
 import org.mapsforge.map.layer.Layers;
 import org.mapsforge.map.layer.overlay.FixedPixelCircle;
-import org.mapsforge.map.layer.overlay.Polyline;
 
 final class DriveMap extends FrameLayout {
     private final String revision;
@@ -24,13 +21,8 @@ final class DriveMap extends FrameLayout {
     private CenterButton center;
     private boolean follow = true, userZoom;
     private TripEngine.Fix last;
-    private final GroupLayer trail = new GroupLayer();
-    private long trailRevision=-1;
-    private int consumed;
-    private Paint trailPaint;
     private int shownStops;
     private RouteOverlay route;
-    private Polyline segment;
     private GroupLayer marks;
 
     DriveMap(Activity activity, boolean full, boolean offlineOnly) {
@@ -71,12 +63,6 @@ final class DriveMap extends FrameLayout {
             scene.gesture(e,follow,this::followGps);
             return false;
         });
-        Paint blue = paint(0xffad43d2);
-        blue.setStyle(Style.STROKE);
-        blue.setStrokeWidth(ui.dp(4));
-        trailPaint=blue;
-        Layers layers = vector.getLayerManager().getLayers();
-        layers.add(trail);
         route=new RouteOverlay(vector);
     }
 
@@ -137,9 +123,6 @@ final class DriveMap extends FrameLayout {
 
     void update(TripEngine.Fix fix,boolean driving) {
         if (raster!=null) { raster.update(fix,driving); return; }
-        boolean visible=RouteOverlay.active==null && NavTools.prefs(getContext()).getBoolean("trail",false);
-        if(trail.isVisible()!=visible)trail.setVisible(visible);
-        if(visible)updateTrail();
         route.sync();
         if(RouteOverlay.active!=null && RouteOverlay.active.route.passed!=shownStops){
             shownStops=RouteOverlay.active.route.passed;route.markers(new Itinerary(RouteOverlay.active.route));
@@ -153,34 +136,6 @@ final class DriveMap extends FrameLayout {
             vector.getModel().mapViewPosition.setZoomLevel((byte)16,false);
         scene.move(fix,follow,here);
         last=fix;
-    }
-
-    private void updateTrail(){
-        TripTrail track=DriveService.trail;
-        if(trailRevision==track.revision() && consumed==track.size())return;
-        synchronized(trail){
-            if(trailRevision!=track.revision()){
-                trail.layers.clear();
-                segment=null;
-                consumed=0;
-                trailRevision=track.revision();
-            }
-            while(consumed<track.size()){
-                if(track.startsSegment(consumed)){
-                    segment=new Polyline(trailPaint,AndroidGraphicFactory.INSTANCE);
-                    segment.setDisplayModel(vector.getModel().displayModel);
-                    trail.layers.add(segment);
-                }
-                // Bulk append after a tab switch, avoiding repeated copies of the line.
-                ArrayList<LatLong> batch=new ArrayList<>();
-                do{
-                    TripEngine.Fix p=track.get(consumed++);
-                    batch.add(new LatLong(p.lat,p.lon));
-                }while(consumed<track.size() && !track.startsSegment(consumed));
-                segment.addPoints(batch);
-            }
-        }
-        trail.requestRedraw();
     }
 
     void surroundingBars(android.view.View top,android.view.View... bottom){

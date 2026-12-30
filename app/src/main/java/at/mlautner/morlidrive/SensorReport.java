@@ -81,6 +81,8 @@ final class SensorReport {
             try(Store db=new Store(a.getApplicationContext())){
                 Summary summary=summarize(db,vehicle,trip,null);
                 Stat[] stats=summary.stats;
+                int family=FuelArchive.family(Cockpit97.idx(db,"fuelClass",0));
+                ObdFuel.Comparison flows=ObdFuel.readTrip(db,Long.parseLong(trip),0,ObdFuel.type(family)).comparison;
                 a.runOnUiThread(()->{
                     if(a.isFinishing() || a.isDestroyed() || !a.settingsAllowed())return;
                     DriveUi ui=new DriveUi(a);
@@ -91,6 +93,13 @@ final class SensorReport {
                     if(summary.moving>0)ui.add(box,ui.text("Ab 3 km/h laut GPS · "+summary.movingWithData+" von "+summary.moving+" Punkten mit OBD-Daten",15,DriveUi.GREEN));
                     ui.add(box,ui.text("Mittelwerte je GPS-Punkt. Lücken zählen nicht als null.",14,DriveUi.MUTED));
                     if(summary.ongoing)ui.add(box,ui.text("Fahrt läuft · Zwischenstand beim Öffnen. CSV nach Fahrtende verfügbar.",14,DriveUi.BLUE));
+                    if(flows.points[0]+flows.points[1]+flows.points[2]>0){
+                        ui.action(box,"Verbrauch dieser Fahrt vergleichen",DriveUi.BLUE,()->{
+                            LinearLayout details=ui.column();
+                            Taxometer.comparison(ui,details,flows);
+                            new DriveDialog(a).setTitle("Verbrauch dieser Fahrt").setView(ui.scroll(details)).setNegativeButton("Zurück",null).show();
+                        });
+                    }
                     for(int i=0;i<stats.length;i++){
                         Stat r=stats[i];
                         if(r.n==0)continue;

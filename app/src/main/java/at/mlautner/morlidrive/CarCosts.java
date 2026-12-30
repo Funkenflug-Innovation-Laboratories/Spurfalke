@@ -9,8 +9,7 @@ final class CarCosts {
     final double distance,litres100,litrePrice,fuel,oil,service,repairs,fixed,loss,running,total;
     final boolean bookConsumption,bookPrice,partial,useObd;
     final ObdFuel obd;
-    final double baseConsumption;
-    final boolean mixed;
+    final double bookRate,manualRate;
     final double annualKm;
     final boolean estimatedKm;
     final FuelPrices prices;
@@ -76,11 +75,10 @@ final class CarCosts {
         Logbook.Rate rate=new Logbook.Rate(prices.book);
         bookConsumption=rate.km>0 && rate.litres>0;
         bookPrice=prices.all.litres>0;
-        baseConsumption=bookConsumption?rate.litres*100/rate.km:
-                tankConsumption>0?tankConsumption:field(input,"consumption");
-        useObd=!bookConsumption && obd.average()>0;
-        mixed=useObd && baseConsumption>0 && obd.acceptedMeters+.01<obd.totalMeters;
-        litres100=useObd?blend(obd.average(),obd.acceptedMeters,obd.totalMeters):baseConsumption;
+        bookRate=bookConsumption?rate.litres*100/rate.km:Double.NaN;
+        manualRate=tankConsumption>0?tankConsumption:field(input,"consumption");
+        useObd=obd.average()>0;
+        litres100=useObd?obd.average():bookConsumption?bookRate:manualRate;
         litrePrice=bookPrice?prices.all.price():field(input,"litrePrice");
         fuel=litres100>0 && litrePrice>0?litres100*litrePrice/100:Double.NaN;
         running=sum(fuel,oil,service,repairs,fixed);
@@ -91,20 +89,15 @@ final class CarCosts {
     String trip(double km){
         return trip(0,km);
     }
-    private double blend(double measured,double covered,double distance){
-        if(!(baseConsumption>0) || !(distance>0))return measured;
-        return measured+(baseConsumption-measured)*Math.max(0,1-covered/distance);
-    }
-    String source(){return bookConsumption?"Tankbuch":mixed?"OBD + Eingabe":useObd?(obd.estimated?"OBD-Schätzung":"OBD"):"Eingabe";}
-    String fallbackSource(){return bookConsumption?"Tankbuch":baseConsumption>0?"Eingabe":source();}
+    String source(){return useObd?(obd.estimated?"OBD-Schätzung":"OBD"):bookConsumption?"Tankbuch":manualRate>0?"Eingabe":"offen";}
     double tripRate(long id){
-        ObdFuel.Trip one=obd.trips.get(id);
-        if(one!=null && one.usable())return blend(one.rate(),one.matched,one.meters);
-        return baseConsumption>0?baseConsumption:litres100;
+        double measured=obd.rate(id);
+        return measured>0?measured:litres100;
     }
-    double amount(long id,double km){
-        if(!Double.isFinite(fuel))return km*total;
-        return km*(total-fuel+tripRate(id)*litrePrice/100);
+    double amount(long id,double km){return amountAtRate(km,tripRate(id));}
+    double amountAtRate(double km,double rate){
+        if(!(rate>0 && litrePrice>0))return km*total;
+        return km*sum(rate*litrePrice/100,oil,service,repairs,fixed,loss);
     }
     String trip(long id,double km){return display(amount(id,km));}
     String display(double amount){

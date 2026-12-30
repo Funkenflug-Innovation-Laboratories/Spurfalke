@@ -37,6 +37,7 @@ final class RouteOverlay {
     static List<LatLong> original=Collections.emptyList();
     private List<LatLong> drawn;
     private final Polyline track;
+    final TrailLayer traveled;
     void reference(List<LatLong> points){
         if(points==drawn)return;
         drawn=points;
@@ -53,6 +54,7 @@ final class RouteOverlay {
         float density=map.getResources().getDisplayMetrics().density;
         track=new Polyline(stroke(Palette.color(map.getContext(),"track",0xffe055ef),4*density),AndroidGraphicFactory.INSTANCE);
         map.getLayerManager().getLayers().add(track);
+        traveled=new TrailLayer(map);
         edge=new Polyline(stroke(0xff102b6b,9*density),AndroidGraphicFactory.INSTANCE);
         line=new Polyline(stroke(Palette.color(map.getContext(),"route",RouteChoice.PRIMARY),5.5f*density),AndroidGraphicFactory.INSTANCE);
         Paint dot=AndroidGraphicFactory.INSTANCE.createPaint();
@@ -75,6 +77,7 @@ final class RouteOverlay {
 
     void markers(Itinerary plan){junctions.markers(plan);}
     void sync(){
+        traveled.update();
         reference(original);
         show(active);
         if(active!=null)progress(active.guidance);

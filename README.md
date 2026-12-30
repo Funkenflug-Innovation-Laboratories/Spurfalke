@@ -2,7 +2,11 @@
 
 Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
 
-## Android CAR 1.0.2 · Build 22
+## Android CAR 1.0.2 · Build 23
+
+Die violette Linie zeigt im Cockpit, Vollbild und Navi den gefahrenen Weg der laufenden Fahrt. GPS-Lücken unterbrechen die Linie. Die letzten 3.000 Punkte bleiben für die Live-Karte verfügbar. Die komplette aufgezeichnete Strecke bleibt im Fahrtenbuch.
+
+Unter **Taxometer → Verbrauch vergleichen** stehen der direkte Durchfluss, die Schätzung aus Kraftstoffmasse und die Schätzung aus Luftmasse und Lambda. Differenzen beziehen sich auf zeitgleich erfasste Strecken. Der OBD-Schnitt berücksichtigt alle abgeschlossenen Fahrten des Fahrzeugs mit mindestens 250 m Messstrecke und mindestens 80 % Abdeckung nach Fahrzeit und Strecke. Ohne eigenen Fahrtwert gelten der OBD-Schnitt, danach der Verbrauch zwischen Volltankungen und zuletzt die manuelle Angabe. Unter **Fahrten → Fahrt ansehen → OBD-Auswertung und CSV** findest du die gespeicherten Sensorwerte. Die verschlüsselte Sicherung enthält diese Messpunkte.
 
 Das Taxometer zeigt den OBD-Verbrauch, die erfasste Strecke und die Quelle der Schätzung. Die Fahrtenliste enthält Kosten pro Fahrt und Monat. Das Tankbuch trennt die Preise nach Sorte.
 

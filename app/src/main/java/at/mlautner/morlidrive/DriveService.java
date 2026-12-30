@@ -3,6 +3,7 @@ package at.mlautner.morlidrive;
 /* JADX INFO: loaded from: classes.dex */
 public final class DriveService extends android.app.Service implements android.location.LocationListener {
     static final TripTrail trail=new TripTrail();
+    static final ObdFuel.Live fuel=new ObdFuel.Live();
     private final MapMode.Course course = new MapMode.Course();
     static volatile double heading = Double.NaN;
     public static volatile boolean driving = false;
@@ -86,6 +87,11 @@ public final class DriveService extends android.app.Service implements android.l
         this.store = store;
         trail.clear();
         trip=store.resumeRecent(engine,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime());
+        fuel.clear();
+        if(trip>=0){
+            trail.resume(store,trip,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime());
+            if(Edition.OBD)fuel.start(store);
+        }
         SyncJob.schedule(this,store);
         this.observedVehicle = this.store.activeVehicle();
         heading = Double.NaN;
@@ -159,7 +165,15 @@ public final class DriveService extends android.app.Service implements android.l
         observedVehicle=vehicle;
         trip=-1;driving=false;tripMeters=0;
         engine=new TripEngine();
-        pre.clear();trail.clear();history.clear();regeneration.clear();
+        pre.clear();trail.clear();fuel.clear();history.clear();regeneration.clear();
+    }
+    private void beginTrace(boolean buffered){
+        trail.clear();
+        if(Edition.OBD)fuel.start(store);
+        if(buffered)for(TripEngine.Fix point:pre){
+            trail.add(point);fuel.add(point,engine.distanceM);
+        }
+        pre.clear();
     }
     void onSpeed(long at,double speed){
         long age=android.os.SystemClock.elapsedRealtime()-at;
@@ -172,9 +186,7 @@ public final class DriveService extends android.app.Service implements android.l
             boolean buffered=engine.candidateFirst!=null && !pre.isEmpty();
             tripStarted=buffered?engine.candidateFirst.wall:wall;
             trip=buffered?store.startBuffered(pre,engine.distanceM):store.start(wall);
-            trail.clear();
-            if(buffered)for(TripEngine.Fix point:pre)trail.add(point);
-            pre.clear();
+            beginTrace(buffered);
             tripMeters=engine.distanceM;
             driving=true;
         }else if(event==TripEngine.Event.STOP)finishTrip(wall);
@@ -185,7 +197,7 @@ public final class DriveService extends android.app.Service implements android.l
         NasJob.schedule(this);
         Garage.commute(this,store,trip);
         SyncJob.schedule(this,store);
-        trail.clear();
+        trail.clear();fuel.clear();
         trip=-1;
         tripMeters=0;
         driving=false;
@@ -236,15 +248,13 @@ public final class DriveService extends android.app.Service implements android.l
             }
             if (eventAccept == TripEngine.Event.START) {
                 this.trip = store.startBuffered(pre,engine.distanceM);
-                trail.clear();
-                for(TripEngine.Fix point:pre)trail.add(point);
+                beginTrace(true);
                 tripStarted = engine.candidateFirst.wall;
-                pre.clear();
             } else if (z) {
                 long j = this.trip;
                 if (j >= 0) {
                     this.store.point(j, fix, this.engine.distanceM);
-                    if(engine.active)trail.add(fix);
+                    if(engine.active){trail.add(fix);fuel.add(fix,engine.distanceM);}
                     if(eventAccept==TripEngine.Event.STOP)finishTrip(fix.wall);
                 }
             }
@@ -320,7 +330,7 @@ public final class DriveService extends android.app.Service implements android.l
         }
         this.handler.removeCallbacksAndMessages(null);
         this.store.close();
-        trail.clear();
+        trail.clear();fuel.clear();
         history.clear();
         running = false;
         driving = false;

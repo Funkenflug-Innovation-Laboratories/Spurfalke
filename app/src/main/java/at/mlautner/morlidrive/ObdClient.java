@@ -69,28 +69,30 @@ final class ObdClient implements AutoCloseable {
             return before!=null && before.at<=fix && fix-before.at<=5000?before.value:Double.NaN;
         }
         // Standard PID 5E has priority. Keep estimates separate from reported PID values.
-        double litresPerHour(){
-            double direct=get(0x5E);
-            if(Double.isFinite(direct))return direct;
+        ObdFuel.Reading fuelReading(){
+            double direct=Double.isFinite(get(0x5E)) && recent(0x5E)?get(0x5E):Double.NaN;
             // A compression-ignition monitor permits a labelled diesel estimate
             // if the ECU does not advertise fuel type. Never synthesize PID 51.
             double type=dieselEstimate && fresh(1)?4:get(0x51);
-            if(type!=1 && type!=4)return Double.NaN;
+            if(type!=1 && type!=4)return new ObdFuel.Reading(direct,Double.NaN,Double.NaN);
             double density=type==1?745:832;
             double mass=get(0x9D);
-            if(Double.isFinite(mass) && recent(0x9D))return 3600*mass/density;
+            double fromMass=Double.isFinite(mass) && recent(0x9D)?ObdFuel.fromMass(mass,(int)type):Double.NaN;
             double air=get(0x10);
-            if(!Double.isFinite(air) || !recent(0x10))return Double.NaN;
+            double estimate=Double.NaN;
             // Measured front wide-band lambda only. Reject the clipped lean endpoint,
             // especially common on a diesel. Never substitute commanded lambda.
-            for(int p:new int[]{0x24,0x34}){
+            if(air>0 && air<=200 && recent(0x10))for(int p:new int[]{0x24,0x34}){
                 double lambda=get(p);
                 if(lambda>=(type==4?0.9:0.5) && lambda<lambdaMax*0.9995 && recent(p)
-                        && Math.abs(times.get(p)-times.get(0x10))<=1500)
-                    return 3600*air/(density*(type==1?14.7:14.5)*lambda);
+                        && Math.abs(times.get(p)-times.get(0x10))<=1500){
+                    estimate=3600*air/(density*(type==1?14.7:14.5)*lambda);
+                    break;
+                }
             }
-            return Double.NaN;
+            return new ObdFuel.Reading(direct,fromMass,estimate);
         }
+        double litresPerHour(){return fuelReading().selected();}
         private boolean recent(int pid){return SystemClock.elapsedRealtime()-times.get(pid)<=3000;}
         double boostBar(){
             double map=get(0x0B),ambient=get(0x33);
@@ -98,7 +100,7 @@ final class ObdClient implements AutoCloseable {
                     Math.abs(times.get(0x0B)-times.get(0x33))>6000)return Double.NaN;
             return (map-ambient)/100;
         }
-        boolean estimatedFlow(){return !Double.isFinite(get(0x5E)) && Double.isFinite(litresPerHour());}
+        boolean estimatedFlow(){return fuelReading().best>0;}
         boolean stopped(){return SpeedDial.liveObd(this,SystemClock.elapsedRealtime())==0;}
         boolean fresh(int p){
             Long at=times.get(p);
@@ -121,7 +123,7 @@ final class ObdClient implements AutoCloseable {
         if(Double.isFinite(value))return Garage.fmt("%.0f %%",value)+(data.alternative(0x2F)==null?"":" · VW");
         return data==null?"OBD offline":"Kein Messwert";
     }
-    static boolean priority(int pid){return pid==0x2F || pid==0x5C || pid==0x5E;}
+    static boolean priority(int pid){return pid==0x2F || pid==0x5C || pid==0x5E || pid==0x9D;}
     static boolean pollPid(int pid,Set<Integer> reported,boolean probed){
         if(!ObdCodec.dataPid(pid))return false;
         if(reported==null)return ObdCodec.find(pid)!=null;
@@ -190,7 +192,8 @@ final class ObdClient implements AutoCloseable {
             if(at==null)return true;
             long interval;
             switch(p){
-                case 0x4F:case 0x50:case 0x51: interval=10000;break;
+                case 0x4F:case 0x50: interval=10000;break;
+                case 0x51: interval=3000;break;
                 case 0x01:case 0x2F:case 0x5C:case 0x0F:case 0xA6:case 0x33: interval=3000;break;
                 case 0x05:case 0x42:case 0x8B:interval=1800;break;
                 default:interval=0;
@@ -266,10 +269,10 @@ final class ObdClient implements AutoCloseable {
                 poll.add(0x0B);
                 poll.add(0x33);
             }
-            if(supported!=null && !readings.hasRecent(0x5E,SystemClock.elapsedRealtime())){
+            if(supported!=null){
                 poll.add(supported.contains(0x51)?0x51:0x01);
-                if(supported.contains(0x9D))poll.add(0x9D);
-                else if(supported.contains(0x10) && (supported.contains(0x24) || supported.contains(0x34))){
+                poll.add(0x9D);
+                if(supported.contains(0x10) && (supported.contains(0x24) || supported.contains(0x34))){
                     poll.add(0x10);
                     poll.add(supported.contains(0x24)?0x24:0x34);
                 }

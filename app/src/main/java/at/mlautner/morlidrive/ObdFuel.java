@@ -6,29 +6,112 @@ import java.util.*;
 
 /** Fuel integral over adjacent stored samples of one trip. No gap is treated as zero flow. */
 final class ObdFuel {
-    static final int LIMIT=100;
+    static final String[] SOURCES={"Direkt","Kraftstoffmasse","Luftmasse + Lambda"};
+    static int type(int family){return family==FuelArchive.DIESEL?4:family==FuelArchive.PETROL?1:0;}
+    static double valid(double flow){return flow>=0 && flow<=60?flow:Double.NaN;}
+    static double fromMass(double grams,int type){
+        return type==4 || type==1?valid(grams*3600/(type==4?832:745)):Double.NaN;
+    }
+    /** Three independent estimates in l/h. Zero is a valid measurement. */
+    static final class Reading {
+        final double[] flow;
+        final int best;
+        Reading(double direct,double mass,double air){
+            flow=new double[]{valid(direct),valid(mass),valid(air)};
+            best=flow[0]>=0?0:flow[1]>=0?1:flow[2]>=0?2:-1;
+        }
+        double selected(){return best<0?Double.NaN:flow[best];}
+        static Reading recorded(double direct,double grams,double air,double front,double other,int type){
+            double estimate=fromAir(air,front,type);
+            if(!Double.isFinite(estimate))estimate=fromAir(air,other,type);
+            return new Reading(direct,fromMass(grams,type),estimate);
+        }
+        static double sensor(TripEngine.Fix fix,int pid){
+            if(fix.sensors!=null)for(int i=0;i<Telemetry.PIDS.length && i<fix.sensors.length;i++)
+                if(Telemetry.PIDS[i]==pid)return fix.sensors[i];
+            return Double.NaN;
+        }
+        static Reading recorded(TripEngine.Fix fix,int fallback){
+            double type=sensor(fix,81);
+            return recorded(sensor(fix,94),sensor(fix,157),sensor(fix,16),sensor(fix,36),sensor(fix,52),
+                    Double.isFinite(type)?(int)type:fallback);
+        }
+    }
+    /** Main thread only, updated on each GPS fix, including the trip start buffer. */
+    static final class Live {
+        private String vehicle="";
+        private Trip trip;
+        private int type;
+        void start(Store db){
+            vehicle=db.vehicleArg();
+            type=type(FuelArchive.family(FuelArchive.selection(db)));
+            trip=new Trip(0);
+        }
+        void add(TripEngine.Fix fix,double meters){
+            if(trip==null)return;
+            trip.meters=meters;
+            trip.accept(fix,Reading.recorded(fix,type));
+        }
+        void clear(){trip=null;vehicle="";}
+        double rate(String current){
+            return trip!=null && vehicle.equals(current) && trip.usable()?trip.rate():Double.NaN;
+        }
+    }
+    static final class Comparison {
+        final double[] km=new double[3],litres=new double[3],sharedKm=new double[3],delta=new double[3];
+        final long[] points=new long[3];
+        void add(Comparison c){
+            for(int i=0;i<3;i++){
+                km[i]+=c.km[i];litres[i]+=c.litres[i];points[i]+=c.points[i];
+                sharedKm[i]+=c.sharedKm[i];delta[i]+=c.delta[i];
+            }
+        }
+        void interval(Reading before,Reading after,double seconds,double meters){
+            for(int i=0;i<3;i++){
+                double sum=before.flow[i]+after.flow[i];
+                if(!Double.isFinite(sum))continue;
+                km[i]+=meters/1000;
+                litres[i]+=sum*seconds/7200;
+                // Compare pairs only on exactly the same GPS intervals.
+                for(int j=i+1;j<3;j++){
+                    double other=before.flow[j]+after.flow[j];
+                    if(!Double.isFinite(other))continue;
+                    int k=i+j-1;
+                    sharedKm[k]+=meters/1000;
+                    delta[k]+=(other-sum)*seconds/7200;
+                }
+            }
+        }
+        double rate(int i){return km[i]>=.25?100*litres[i]/km[i]:Double.NaN;}
+    }
     static final class Trip {
-        final double meters;
+        double meters;
+        long ended;
+        final Comparison comparison=new Comparison();
         double matched,litres,idleLitres,observedSeconds,movingSeconds;
         int points,direct,mass,air;
         TripEngine.Fix previous;
-        double lastFlow=Double.NaN;
+        Reading last;
         Trip(double meters){this.meters=meters;}
         void accept(TripEngine.Fix f,double flow,int source){
+            accept(f,new Reading(source==1?flow:Double.NaN,source==2?flow:Double.NaN,source==3?flow:Double.NaN));
+        }
+        void accept(TripEngine.Fix f,Reading reading){
             points++;
-            if(!Double.isFinite(flow) || flow<0 || flow>60)flow=Double.NaN;
-            if(Double.isFinite(flow)){
-                if(source==1)direct++;
-                else if(source==2)mass++;
-                else air++;
-            }
+            double flow=reading.selected();
+            for(int i=0;i<3;i++)if(reading.flow[i]>=0)comparison.points[i]++;
+            if(reading.best==0)direct++;
+            if(reading.best==1)mass++;
+            if(reading.best==2)air++;
             if(previous!=null){
+                double lastFlow=last.selected();
                 double dt=(f.wall-previous.wall)/1000d;
                 boolean moving=f.kmh>=3;
                 if(dt>0 && moving)movingSeconds+=dt;
                 if(dt>0 && dt<=5 && Double.isFinite(lastFlow) && Double.isFinite(flow)){
                     double distance=TripEngine.meters(previous,f);
                     if(distance<=Math.max(35,85*dt)){
+                        comparison.interval(last,reading,dt,moving && distance>=2?distance:0);
                         if(moving){
                             if(distance>=2)matched+=distance;
                             observedSeconds+=dt;
@@ -40,7 +123,7 @@ final class ObdFuel {
                 }
             }
             previous=f;
-            lastFlow=flow;
+            last=reading;
         }
         double rate(){return matched>0?litres*100000/matched:Double.NaN;}
         boolean usable(){
@@ -49,6 +132,8 @@ final class ObdFuel {
         }
     }
     final Map<Long,Trip> trips=new HashMap<>();
+    final Comparison comparison=new Comparison();
+    private String profile="";
     private String signature="";
     private static volatile ObdFuel cached=new ObdFuel();
     double totalMeters,matched,litres,acceptedMeters,acceptedLitres,idle;
@@ -56,8 +141,9 @@ final class ObdFuel {
     boolean estimated;
     void finish(long id,Trip t){
         if(t==null)return;
-        t.previous=null;
+        t.previous=null;t.last=null;
         trips.put(id,t);
+        comparison.add(t.comparison);
         totalMeters+=t.meters;
         matched+=t.matched;
         litres+=t.litres;
@@ -70,7 +156,7 @@ final class ObdFuel {
             estimated|=t.mass+t.air>0;
         }
     }
-    double average(){return Math.round(acceptedMeters)>=5000?acceptedLitres*100000/acceptedMeters:Double.NaN;}
+    double average(){return acceptedMeters>0?acceptedLitres*100000/acceptedMeters:Double.NaN;}
     double rate(long trip){
         Trip one=trips.get(trip);
         return one!=null && one.usable()?one.rate():Double.NaN;
@@ -84,41 +170,39 @@ final class ObdFuel {
     }
     static ObdFuel scan(Store db,String vehicle,int family){
         ObdFuel result=new ObdFuel();
-        int fallback=family==FuelArchive.DIESEL?4:family==FuelArchive.PETROL?1:0;
-        String sql="SELECT t.id,t.meters,p.time,p.lat,p.lon,p.kmh,s.flow,s.pid_157,s.pid_16,s.pid_36,s.pid_52,s.pid_81 "+
-                "FROM (SELECT id,meters FROM trips WHERE vehicle_id=? AND ended IS NOT NULL AND meters>0 "+
-                "ORDER BY ended DESC,id DESC LIMIT "+LIMIT+") t LEFT JOIN points p ON t.id=p.trip "+
-                "LEFT JOIN samples s ON s.point=p.id ORDER BY t.id,p.id";
-        Trip trip=null;
-        long last=-1;
-        try(Cursor c=db.getReadableDatabase().rawQuery(sql,new String[]{vehicle})){
-            while(c.moveToNext()){
-                long id=c.getLong(0);
-                if(last!=id){
-                    result.finish(last,trip);last=id;
-                    trip=new Trip(c.getDouble(1));
+        result.profile=vehicle+"_"+family;
+        ObdFuel old=cached;
+        // The points_trip_time index streams each trip in order. Never sort all GPS rows in memory.
+        String sql="SELECT id,meters,ended FROM trips WHERE vehicle_id=? AND ended IS NOT NULL AND meters>0 ORDER BY id";
+        try(Cursor rows=db.getReadableDatabase().rawQuery(sql,new String[]{vehicle})){
+            while(rows.moveToNext()){
+                long id=rows.getLong(0),ended=rows.getLong(2);
+                double meters=rows.getDouble(1);
+                Trip trip=result.profile.equals(old.profile)?old.trips.get(id):null;
+                if(trip==null || trip.ended!=ended || trip.meters!=meters){
+                    trip=readTrip(db,id,meters,type(family));
+                    trip.ended=ended;
                 }
-                if(c.isNull(2))continue;
-                long time=c.getLong(2);
-                TripEngine.Fix f=new TripEngine.Fix(time,time,c.getDouble(3),c.getDouble(4),c.getDouble(5),1);
-                int type=c.isNull(11)?fallback:c.getInt(11);
-                int source=1;
-                double flow=value(c,6);
-                if(!Double.isFinite(flow) && (type==4 || type==1)){
-                    source=2;
-                    flow=value(c,7)*3600/(type==4?832:745);
-                    if(!Double.isFinite(flow)){
-                        source=3;
-                        flow=fromAir(value(c,8),value(c,9),type);
-                        if(!Double.isFinite(flow))flow=fromAir(value(c,8),value(c,10),type);
-                    }
-                }
-                trip.accept(f,flow,source);
+                result.finish(id,trip);
             }
         }
-        result.finish(last,trip);
         return result;
     }
+    static Trip readTrip(Store db,long id,double meters,int fallback){
+        Trip trip=new Trip(meters);
+        String sql="SELECT p.time,p.lat,p.lon,p.kmh,s.flow,s.pid_157,s.pid_16,s.pid_36,s.pid_52,s.pid_81 "+
+                "FROM points p LEFT JOIN samples s ON s.point=p.id WHERE p.trip=? ORDER BY p.time,p.id";
+        try(Cursor c=db.getReadableDatabase().rawQuery(sql,new String[]{Long.toString(id)})){
+            while(c.moveToNext()){
+                long time=c.getLong(0);
+                TripEngine.Fix f=new TripEngine.Fix(time,time,c.getDouble(1),c.getDouble(2),c.getDouble(3),1);
+                trip.accept(f,Reading.recorded(value(c,4),value(c,5),value(c,6),value(c,7),value(c,8),
+                        c.isNull(9)?fallback:c.getInt(9)));
+            }
+        }
+        return trip;
+    }
+    static void invalidate(){cached=new ObdFuel();}
     private static String key(Store db,int family){
         return db.vehicleArg()+"_"+family+"_"+db.query("SELECT COUNT(*) AS n,MAX(ended) AS end,MAX(id) AS last,SUM(meters) AS m "+
                 "FROM trips WHERE vehicle_id=? AND ended IS NOT NULL",db.vehicleArg()).toString();
