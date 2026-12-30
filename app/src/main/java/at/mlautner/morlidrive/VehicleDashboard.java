@@ -127,7 +127,7 @@ final class VehicleDashboard {
     private android.widget.Button overview, sensors, customize, profile;
     private long profileId;
     private Cockpit97 tank;
-    private android.widget.TextView raw;
+    private android.widget.TextView raw,details;
     private GuidanceBar guidance;
     private boolean estimated,manual,calculatedFlow;
     private double fallback;
@@ -226,8 +226,14 @@ final class VehicleDashboard {
             row.addView(meter,lp);meters.add(meter);used+=span;
         }
         if(row!=null && used<count)row.addView(new android.view.View(activity),new android.widget.LinearLayout.LayoutParams(0,1,count-used));
-        raw=null;
+        raw=details=null;
         if(all){
+            details=text("",15,TEXT);
+            details.setGravity(android.view.Gravity.START);
+            details.setPadding(dp(14),dp(12),dp(14),dp(12));
+            details.setLineSpacing(dp(4),1);
+            details.setBackground(new DriveUi(activity).panel(PANEL,18,0xff293c51));
+            grid.addView(details,new android.widget.LinearLayout.LayoutParams(-1,-2));
             raw=text("",13,MUTED);
             raw.setGravity(android.view.Gravity.START);
             raw.setPadding(dp(14),dp(10),dp(14),dp(18));
@@ -497,6 +503,9 @@ final class VehicleDashboard {
         String count=all?"   ·   "+received+" Messwerte   ·   Verlauf 60 s":"";
         DriveUi.updateText(status,(connected?"●  Verbunden":ObdClient.status)+count);
         if(raw!=null){
+            String extra=ObdDetails.describe(data);
+            details.setVisibility(extra.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
+            DriveUi.updateText(details,extra);
             StringBuilder rows=new StringBuilder("OBD-Rohdaten · Modus 01");
             if(data!=null && !data.clusterStatus.isEmpty())rows.append("\n").append(data.clusterStatus);
             if(data!=null && data.dieselEstimate && calculatedFlow)rows.append("\nVerbrauch geschätzt · Diesel angenommen (Selbstzünder)");

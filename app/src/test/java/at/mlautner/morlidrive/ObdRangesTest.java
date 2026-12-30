@@ -11,6 +11,56 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=33)
 public class ObdRangesTest {
+    @Test public void multiSensorMasksLengthsAndPadding(){
+        assertEquals("Kühlmittel S1 · 83 °C",ObdDetails.detail(0x67,"017B00"));
+        assertEquals("Ladeluftkühler B1 S1 · 66 °C\nLadeluftkühler B1 S2 · 47 °C",
+                ObdDetails.detail(0x77,"036A570000"));
+        assertEquals("Abgas B1 S1 · 425,7 °C\nAbgas B1 S2 · 370,2 °C\nAbgas B1 S3 · 440,2 °C",
+                ObdDetails.detail(0x78,"071231100612C20000AAAA"));
+        assertEquals("Abgas B2 S2 · 60,0 °C",ObdDetails.detail(0x79,"02000003E800000000"));
+        assertEquals("",ObdDetails.detail(0x78,"070010"));
+        assertEquals("",ObdDetails.detail(0x78,"071231100612C20000AA11"));
+        assertEquals("",ObdDetails.detail(0x77,"0102030405 / 0203040506"));
+        assertEquals("",ObdDetails.detail(0x67,"01FF00"));
+        assertEquals("",ObdDetails.detail(0x8B,"00030000000000"));
+        assertEquals("Partikelfilter · Regeneration aktiv",ObdDetails.detail(0x8B,"01030000000000AAAAAAAA"));
+        assertEquals("Partikelfilter · Regeneration inaktiv",ObdDetails.detail(0x8B,"01000000000000"));
+        assertEquals("Lambda-Messbereich · 0 bis 32",ObdDetails.detail(0x4F,"20000000"));
+        assertEquals("Lambdasonden · 2 gemeldet",ObdDetails.detail(0x13,"03"));
+        assertEquals("OBD-Prüfungen · 8 aktiviert",ObdDetails.detail(0x41,"000EEBEB"));
+    }
+
+    @Test public void alternateTankOnlyOnUnsupportedIdentifier()throws Exception{
+        VwCluster c=new VwCluster(1,50);
+        List<String> sent=new ArrayList<>();
+        VwCluster.Link link=cmd->{
+            sent.add(cmd);
+            if(cmd.equals("ATDPN"))return "A6";
+            if(cmd.equals("222206"))return "77E 03 7F 22 31 AA AA AA AA";
+            if(cmd.equals("22229A"))return "77E 05 62 22 9A 00 C8 AA AA";
+            return "OK";
+        };
+        c.poll(link,10,true,false);
+        assertEquals(50,c.tank.value,0);
+        assertEquals("25,0 l · VW",c.tank.label);
+        assertEquals(List.of("ATDPN","ATSH714","ATCRA77E","222206","22229A","ATSH7DF","ATCRA"),sent);
+        sent.clear();
+        c.poll(link,8100,true,false);
+        assertFalse(sent.contains("222206"));
+        c.reconnect();
+        sent.clear();
+        c.poll(cmd->cmd.equals("222206")?"7F2233":link.send(cmd),10000,true,false);
+        assertFalse(sent.contains("22229A"));
+        assertNull(c.tank);
+        for(String invalid:List.of("62229AFF","62229A01FF","7E8 05 62 22 9A 00 C8","7F2231")){
+            c.reconnect();
+            c.poll(cmd->cmd.equals("22229A")?invalid:link.send(cmd),20000,true,false);
+            assertNull(c.tank);
+        }
+        sent.clear();
+        c.poll(link,85000,true,false);
+        assertTrue(sent.isEmpty());
+    }
     @Test public void delayedGpsUsesOnlyTheEarlierValidReading(){
         ObdClient.Readings r=new ObdClient.Readings();
         r.accept(13,"410D16",1000);

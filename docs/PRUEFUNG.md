@@ -1,5 +1,13 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.2 · Build 7
+
+Auf dem Galaxy A71 blieb die laufende Fahrt beim Update erhalten. In der Zwischenansicht hatten mehr als 99 % der GPS-Punkte ab 3 km/h mindestens einen OBD-Wert. Das ist eine Stichprobe. Während des Neustarts können sowohl GPS- als auch OBD-Punkte fehlen.
+
+Die Live-Ansicht zeigte drei Abgastemperaturen, zwei Temperaturen am Ladeluftkühler, eine Kühlmitteltemperatur und die gemeldete Partikelfilter-Regeneration. Das Fahrzeug meldete über 01 4F einen Lambda-Messbereich bis 32. Das Kombiinstrument lieferte Öltemperatur und lehnte die Tankabfragen 22 2206 und 22 229A ab. Die Live-Ansicht zeigte deshalb den früheren Tankstart als Hinweis und keinen aktuellen Prozentwert.
+
+152 lokale Tests bestanden ohne Auslassungen, einschließlich der Prüfung der Sensorbits und der mehrteiligen Antworten mit Füllbytes. Die separaten Java-Tests bestanden. Android Lint meldete 0 Fehler und 86 Warnungen.
+
 ## Android CAR 1.0.2 · Build 6
 
 Auf dem Galaxy A71 ließ sich die signierte Version von Build 4 über Build 5 auf Build 6 aktualisieren. Fahrzeugprofil, Tankgröße, manueller Startwert und die gespeicherte Fahrt blieben erhalten. Die VW-Leseoption wurde im aktiven Profil eingeschaltet. Bei fehlendem Messwert erscheint der frühere Tankstart nur als Hinweis. Der Verlauf erhält daraus keinen Messpunkt.
