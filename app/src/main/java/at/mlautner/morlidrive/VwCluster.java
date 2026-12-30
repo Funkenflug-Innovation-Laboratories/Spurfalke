@@ -23,6 +23,7 @@ final class VwCluster {
     }
     private Fuel source=Fuel.CLUSTER;
     private long nextTank,nextOil;
+    private int oilMisses;
     Reading tank,oil;
     private String problem="",fuelState="",oilState="";
 
@@ -89,15 +90,28 @@ final class VwCluster {
             if(s.isEmpty() || s.equals("2222B0"))continue;
             if(length<0 && s.matches("[0-9A-F]{3}")){
                 length=Integer.parseInt(s,16);
-                if(length<47 || length>111)return -1;
-            }else if(s.matches("[0-9A-F]:([0-9A-F]{2}){1,7}") && Character.digit(s.charAt(0),16)==index){
+                if(length<47)return -1;
+            }else if(s.matches("[0-9A-F]:([0-9A-F]{2}){1,7}") && Character.digit(s.charAt(0),16)==index%16){
                 if(body.length()!=(index==0?0:12+(index-1)*14))return -1;
                 body.append(s.substring(2));index++;
             }else return -1;
         }
         if(length<47 || body.indexOf("6222B0")!=0 || body.length()<length*2 ||
-                body.length()>length*2+12)return -1;
+                index!=(length+7)/7)return -1;
         return Integer.parseInt(body.substring(90,94),16);
+    }
+
+    // Expose lengths only, never the contents of an unrecognised dashboard block.
+    private static String blockStatus(String reply){
+        int length=-1,bytes=0;
+        boolean matched=false;
+        for(String row:reply.toUpperCase(Locale.ROOT).split("[\r\n]+")){
+            String s=row.replaceAll("\\s","");
+            if(s.matches("[0-9A-F]{3}"))length=Integer.parseInt(s,16);
+            if(s.startsWith("0:6222B0"))matched=true;
+            if(s.matches("[0-9A-F]:[0-9A-F]+"))bytes+=(s.length()-2)/2;
+        }
+        return matched?"Block "+bytes+"/"+length+" Byte":missing(reply);
     }
 
     // Only advance after an explicit "request out of range". Do not switch
@@ -124,8 +138,10 @@ final class VwCluster {
                     String.format(Locale.GERMANY,"%.1f l · VW",scaled);
             tank=new Reading(percent?100*scaled:100*scaled/capacity,now,label);
         }
-        fuelState="Tank "+source.did+" "+(valid?"gelesen":missing(answer));
-        nextTank=now+(valid?7000:60000);
+        boolean block=source==Fuel.DASH_VOLUME;
+        fuelState="Tank "+source.did+" "+(valid?"gelesen":raw>=0?"außerhalb Tankgröße":
+                block?blockStatus(answer):missing(answer));
+        nextTank=now+(valid?(block?30000:7000):60000);
     }
 
     // Re-check the protocol on each connection. Never issue a diagnostic
@@ -135,6 +151,7 @@ final class VwCluster {
         source=Fuel.CLUSTER;
         problem=fuelState=oilState="";
         tank=oil=null;
+        oilMisses=0;
         nextTank=nextOil=0;
     }
 
@@ -159,25 +176,36 @@ final class VwCluster {
             unavailable=true;
             return;
         }
-        boolean filter=false;
+        boolean filter=false,manualFlow=false;
         try{
             filter=ok(link.send(engine?"ATCRA7E8":"ATCRA77E"));
             if(!filter){
                 if(engine){source=null;fuelState="Tank · Adapter lehnt Filter ab";return;}
                 problem="VW · Adapter lehnt Filter ab";unavailable=true;return;
             }
+            // The cluster replies on 77E, but the next ISO-TP segment must
+            // be requested on 714. Default 11-bit OBD flow control assumes 776.
+            if(fuel && source==Fuel.DASH_VOLUME){
+                if(!ok(link.send("ATFCSH714")) || !ok(link.send("ATFCSD300000")) ||
+                        !ok(link.send("ATFCSM1"))){
+                    source=null;fuelState="Tank · Adapter ohne Blockempfang";return;
+                }
+                manualFlow=true;
+            }
             if(fuel)readFuel(link,now);
-            if(temp && !engine){
+            if(temp && !engine && !manualFlow){
                 String answer=link.send("22202F");
                 int degrees=readByte(answer,"202F")-58;
                 boolean valid=degrees>=-40 && degrees<=180;
                 if(valid)oil=new Reading(degrees,now,"VW-Kombiinstrument");
                 oilState="Öl "+(valid?"gelesen":missing(answer));
-                nextOil=now+(valid?4000:60000);
+                oilMisses=valid?0:oilMisses+1;
+                nextOil=now+(valid?4000:oilMisses<=2 && oil!=null?2000:60000);
             }
         }finally{
             // If restoration fails, reconnect with ATZ before any Mode 01 poll.
-            boolean restored=ok(link.send("ATSH7DF"));
+            boolean restored=!manualFlow || ok(link.send("ATFCSM0"));
+            restored&=ok(link.send("ATSH7DF"));
             if(filter)restored&=ok(link.send("ATCRA"));
             if(!restored)throw new IOException("OBD-Standardadresse nicht bestätigt");
         }

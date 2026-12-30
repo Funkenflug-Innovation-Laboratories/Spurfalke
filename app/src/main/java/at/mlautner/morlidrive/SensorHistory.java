@@ -32,6 +32,7 @@ final class SensorHistory {
         }
         double speed=data==null?Double.NaN:data.get(13);
         series(vehicle,VehicleDashboard.PER_MINUTE).add(sec,flow/60);
+        series(vehicle,VehicleDashboard.BOOST).add(sec,data==null?Double.NaN:data.boostBar());
         series(vehicle,VehicleDashboard.CONSUMPTION).add(sec,speed>=5?100*flow/speed:Double.NaN);
     }
 }

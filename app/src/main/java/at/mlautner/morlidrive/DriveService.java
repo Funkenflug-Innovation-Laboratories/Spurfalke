@@ -273,6 +273,7 @@ public final class DriveService extends android.app.Service implements android.l
             out.println("Mode01 supported="+(reported==null?"?":reported.size())+" decoded="+fresh+" raw="+rawOnly);
             long now=android.os.SystemClock.elapsedRealtime();
             out.println("Regeneration dpf="+regeneration.dpf.current(now)+" nox="+regeneration.cat.current(now));
+            out.println("Boost available="+Double.isFinite(live.boostBar())+" sampleSeconds="+history.seconds(VehicleDashboard.BOOST));
             out.println("VW="+live.clusterStatus+" flow="+(live.estimatedFlow()?"estimated":Double.isFinite(live.get(94))?"direct":"missing")
                     +" recording="+driving+" sampleSeconds="+history.seconds(12));
         }

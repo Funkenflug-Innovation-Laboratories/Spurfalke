@@ -6,8 +6,8 @@ import java.util.*;
 final class Cockpit97 {
     static final int[] colors={DriveUi.BLUE,DriveUi.GREEN,DriveUi.AMBER,DriveUi.VIOLET,0xfffc8cbb,0xff82e0d9};
     static final String[] styles={"Ozean","Wald","Bernstein","Violett","Rosa","Türkis"};
-    static final String[] labels={"Fahrtstrecke","Fahrzeit","Kilometerstand","Restreichweite","Kühlmittel","Bordspannung","Drehzahl","Tankfüllstand","Momentanverbrauch","Ø Verbrauch","Warmlauf · Kühlmittel","Motoröltemperatur"};
-    private static final int[] fields=Edition.BIKE?new int[]{0,1,2,3,7,9}:new int[]{0,1,2,3,4,5,6,7,8,9,10,11};
+    static final String[] labels={"Fahrtstrecke","Fahrzeit","Kilometerstand","Restreichweite","Kühlmittel","Bordspannung","Drehzahl","Tankfüllstand","Momentanverbrauch","Ø Verbrauch","Warmlauf · Kühlmittel","Motoröltemperatur","Turbo · Ladedruck"};
+    private static final int[] fields=Edition.BIKE?new int[]{0,1,2,3,7,9}:new int[]{0,1,2,3,4,5,6,7,8,9,10,11,12};
     private static int position(int value,int fallback){
         for(int i=0;i<fields.length;i++)if(fields[i]==value)return i;
         return fallback;
@@ -120,6 +120,10 @@ final class Cockpit97 {
         if(index==1)return time();
         if(index==2)return db.calibrated()?Garage.fmt("%,.1f km",db.odo()):"Nicht kalibriert";
         if(index==7)return fuel(data);
+        if(index==12){
+            double pressure=data==null?Double.NaN:data.boostBar();
+            return Double.isFinite(pressure)?Garage.fmt("%.2f bar",pressure):"–";
+        }
         if(index==11){
             double oil=data==null?Double.NaN:data.display(92);
             return Double.isFinite(oil)?Garage.fmt("%.0f °C",oil)+(data.alternative(92)==null?"":" · VW"):"–";

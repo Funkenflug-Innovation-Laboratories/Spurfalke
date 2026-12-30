@@ -11,6 +11,41 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=33)
 public class ObdRangesTest {
+    @Test public void gaugePressureUsesBothRecentAbsolutePressures(){
+        long n=SystemClock.elapsedRealtime();
+        ObdClient.Readings r=new ObdClient.Readings();
+        r.accept(11,"410BB4",n);
+        assertTrue(Double.isNaN(r.snapshot("",null).boostBar()));
+        r.accept(51,"41335F",n);
+        assertEquals(.85,r.snapshot("",null).boostBar(),.00001);
+        r.accept(11,"410B50",n);
+        assertEquals(-.15,r.snapshot("",null).boostBar(),.00001);
+        SensorHistory h=new SensorHistory();
+        h.collect(1,n,r.snapshot("",null),null,0);
+        assertEquals(-.15,h.series(1,VehicleDashboard.BOOST).at(0),.00001);
+        for(long stale:new long[]{n-6100,n+100}){
+            assertTrue(Double.isNaN(new ObdClient.Snapshot(Map.of(11,180d,51,95d),
+                    Map.of(11,n,51,stale)).boostBar()));
+        }
+        r.accept(51,"413300",n);
+        assertTrue(Double.isNaN(r.snapshot("",null).boostBar()));
+    }
+    @Test public void blockFlowIsScopedToOneReadEvenOnFailure()throws Exception{
+        VwCluster c=new VwCluster(1,50);
+        List<String> sent=new ArrayList<>();
+        VwCluster.Link link=cmd->{
+            sent.add(cmd);
+            if(cmd.equals("ATDPN"))return "6";
+            if(cmd.startsWith("AT"))return "OK";
+            if(cmd.equals("2222B0"))throw new java.io.IOException();
+            return "7F2231";
+        };
+        for(int i=0;i<4;i++)c.poll(link,1500*i,true,false);
+        sent.clear();
+        assertThrows(java.io.IOException.class,()->c.poll(link,6100,true,true));
+        assertEquals(List.of("ATSH714","ATCRA77E","ATFCSH714","ATFCSD300000","ATFCSM1",
+                "2222B0","ATFCSM0","ATSH7DF","ATCRA"),sent);
+    }
     @Test public void multiSensorMasksLengthsAndPadding(){
         assertEquals("Kühlmittel S1 · 83 °C",ObdDetails.detail(0x67,"017B00"));
         assertEquals("Ladeluftkühler B1 S1 · 66 °C\nLadeluftkühler B1 S2 · 47 °C",

@@ -92,6 +92,12 @@ final class ObdClient implements AutoCloseable {
             return Double.NaN;
         }
         private boolean recent(int pid){return SystemClock.elapsedRealtime()-times.get(pid)<=3000;}
+        double boostBar(){
+            double map=get(0x0B),ambient=get(0x33);
+            if(!(map>0 && ambient>0 && ambient<=120) || !recent(0x0B) ||
+                    Math.abs(times.get(0x0B)-times.get(0x33))>6000)return Double.NaN;
+            return (map-ambient)/100;
+        }
         boolean estimatedFlow(){return !Double.isFinite(get(0x5E)) && Double.isFinite(litresPerHour());}
         boolean stopped(){return SpeedDial.liveObd(this,SystemClock.elapsedRealtime())==0;}
         boolean fresh(int p){
@@ -185,7 +191,7 @@ final class ObdClient implements AutoCloseable {
             long interval;
             switch(p){
                 case 0x4F:case 0x50:case 0x51: interval=10000;break;
-                case 0x01:case 0x2F:case 0x5C:case 0x0F:case 0xA6: interval=3000;break;
+                case 0x01:case 0x2F:case 0x5C:case 0x0F:case 0xA6:case 0x33: interval=3000;break;
                 case 0x05:case 0x42:case 0x8B:interval=1800;break;
                 default:interval=0;
             }
@@ -256,6 +262,10 @@ final class ObdClient implements AutoCloseable {
             }
             Set<Integer> poll=new LinkedHashSet<>(Arrays.asList(0x0D,0x0C,0x4F,0x50,0x05,0x42,0x2F,0x5C,0x5E,0x04,0x0F,0x11));
             if(supported!=null && supported.contains(0xA6))poll.add(0xA6);
+            if(supported!=null && supported.contains(0x0B) && supported.contains(0x33)){
+                poll.add(0x0B);
+                poll.add(0x33);
+            }
             if(supported!=null && !readings.hasRecent(0x5E,SystemClock.elapsedRealtime())){
                 poll.add(supported.contains(0x51)?0x51:0x01);
                 if(supported.contains(0x9D))poll.add(0x9D);

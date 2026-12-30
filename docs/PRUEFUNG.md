@@ -1,5 +1,9 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.2 · Build 10
+
+Das Galaxy A71 zeigte beim Wiedereinstieg in eine laufende DPF-Regeneration die beobachtete Mindestdauer. Die Live-Historie erhielt im Fahrbetrieb Ladedruckwerte aus zwei gemessenen Absolutdrücken. Nach gezielter Flusssteuerung des Adapters kam der Block 22 22B0 vollständig an. Das für andere Fahrzeuge dokumentierte Feld überstieg bei diesem Golf das eingestellte Tankvolumen und wurde verworfen. Die Öltemperatur war wieder verfügbar. 41 gezielte Tests und die separaten Java-Tests bestanden.
+
 ## Android CAR 1.0.2 · Build 8 und 9
 
 Die signierten Updates auf dem Galaxy A71 haben die OBD-Verbindung wiederhergestellt. Die Statuskarte in den Live-Sensoren zeigte den inaktiven DPF und den fehlenden Status des NOₓ-Speicherkats getrennt. Beim Anfahren wechselte das DPF-Signal auf aktiv. Der Ölwert blieb verfügbar. Keine der fünf kurzen VW-Tankabfragen lieferte einen gültigen Füllstand. Auch die Antwort auf 22 22B0 ergab noch keinen verwertbaren Wert.
