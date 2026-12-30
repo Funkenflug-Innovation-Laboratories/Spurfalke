@@ -25,6 +25,7 @@ final class FuelSummary {
         return !a.isFinishing() && !a.isDestroyed() && vehicle.equals(db.vehicleArg()) && cache.equals(FuelArchive.key(db));
     }
     void header(LinearLayout box){
+        ObdFuel.prepare(a,db,box,module::open);
         LinearLayout card=ui.card(box,db.vehicle().optString("name")+"  ·  "+prices.label(),GREEN);
         ui.add(card,ui.title("Ø  "+prices.all.display(),28,TEXT));
         ui.add(card,ui.text(prices.all.summary(),15,MUTED));
@@ -32,7 +33,7 @@ final class FuelSummary {
         if(costs.litres100>0){
             String price=Double.isFinite(costs.fuel)?"  ·  "+CarCosts.euros(costs.fuel*100,2)+" / 100 km":"";
             ui.add(card,ui.title(Logbook.fmt("Ø %.2f l/100 km",costs.litres100)+price,17,TEXT));
-            ui.add(card,ui.text(costs.bookConsumption?"Verbrauch aus Volltankungen":"Verbrauch aus deiner Eingabe",14,MUTED));
+            ui.add(card,ui.text("Verbrauch · "+costs.source(),14,MUTED));
         }else{
             ui.add(card,ui.text("Für die Spritkosten fehlt der Verbrauch. Zwei Volltankungen mit Kilometerstand liefern den Durchschnitt.",14,AMBER));
             ui.action(card,"Verbrauch eintragen",AMBER,()->Comfort.tank(a,db,module::open));

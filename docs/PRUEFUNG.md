@@ -1,5 +1,11 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.2 · Build 20 und 21
+
+Auf dem Galaxy A71 lagen für zwei abgeschlossene Fahrten Luftmasse und gemessenes Breitband-Lambda an denselben GPS-Punkten vor. Der direkte Kraftstoffdurchfluss fehlte. Das Taxometer kennzeichnet die daraus abgeleiteten Verbrauchswerte als Schätzungen. Bei der Fahrt mit aktiver DPF-Regeneration und auf kurzen Strecken ist ein Vergleich mit dem längerfristigen Tankbuchschnitt besonders wichtig. Ein Abgleich mit dem Bordcomputer steht aus.
+
+Die Tests prüfen den nach Strecke gewichteten Verbrauch, Standzeiten, Zeitlücken, fehlende Messwerte, die getrennte Auswertung pro Fahrzeug und die Übereinstimmung von Einzelkosten und der Gesamtschätzung bei gemischten Datenquellen. Ein Test verwendet zwei ausreichend gemessene Fahrten und eine Fahrt ohne Verbrauchsdaten. Die eigene Angabe zählt nur für die nicht abgedeckte Strecke.
+
 ## Android CAR 1.0.2 · Build 15 bis 19
 
 Für Build 19 bestanden alle 180 lokalen Android-Tests und die separaten Java-Tests. Android Lint meldete 0 Fehler und 87 Warnungen.

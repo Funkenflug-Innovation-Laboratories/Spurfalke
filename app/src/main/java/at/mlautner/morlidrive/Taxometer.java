@@ -40,6 +40,7 @@ final class Taxometer {
     LinearLayout dashboard(){
         CarCosts c=CarCosts.read(db);
         LinearLayout box=ui.column();
+        ObdFuel.prepare(a,db,box,a::openTaxometer);
         LinearLayout summary=ui.card(box,name+"  ·  Kosten pro km",GREEN);
         boolean priced=Double.isFinite(c.total);
         TextView amount=ui.title(priced?euros(c.total,3):"Kosten einrichten",priced?38:26,TEXT);
@@ -64,19 +65,43 @@ final class Taxometer {
             ui.add(summary,strip);
         }
         ui.action(summary,"Kosten bearbeiten",GREEN,this::settings);
+        if(Edition.OBD){
+            ObdFuel o=c.obd;
+            LinearLayout usage=ui.card(box,"Verbrauch  ·  "+c.source(),BLUE);
+            ui.add(usage,ui.title(c.litres100>0?fmt("Ø %.2f l/100 km",c.litres100):"Noch kein Verbrauch",23,TEXT));
+            if(Double.isFinite(o.average())){
+                ui.add(usage,ui.text(fmt("OBD  ·  %s%.2f l/100 km  ·  %.1f km aus %d Fahrten",
+                        o.estimated?"≈ ":"",o.average(),o.acceptedMeters/1000,o.accepted),15,GREEN));
+                if(c.mixed)ui.add(usage,ui.text(fmt("Übrige %.1f km  ·  %.2f l/100 km aus deiner Eingabe",
+                        (o.totalMeters-o.acceptedMeters)/1000,c.baseConsumption),14,BLUE));
+                if(o.idle>0)ui.add(usage,ui.text(fmt("Im OBD-Wert enthalten  ·  ca. %.2f l im Stand",o.idle),14,MUTED));
+            }else if(o.matched>=250 && o.litres>0){
+                ui.add(usage,ui.text(fmt("OBD-Teilstrecken  ·  ≈ %.2f l/100 km. Noch zu wenig Abdeckung für die Gesamtkosten.",100000*o.litres/o.matched),14,AMBER));
+            }else ui.add(usage,ui.text("Noch kein belastbarer OBD-Schnitt.",14,AMBER));
+            ui.add(usage,ui.text(fmt("OBD-Abdeckung  ·  %.1f von %.1f km\n%d direkte Messpunkte  ·  %d aus Kraftstoffmasse  ·  %d aus Luftmasse und Lambda",
+                    o.matched/1000,o.totalMeters/1000,o.direct,o.mass,o.air),14,MUTED));
+            ui.add(usage,ui.text("Bis zu 100 letzte Fahrten. Für den OBD-Schnitt zählen mindestens 5 km aus Fahrten mit jeweils mindestens 80 % Abdeckung. Einzelne Kurzstrecken können stark abweichen.",13,MUTED));
+        }
         LinearLayout journey=ui.card(box,"Fahrtkosten",BLUE);
         TextView trip=ui.title("",21,TEXT);
         ui.add(journey,trip);
         Runnable refresh=new Runnable(){
-            boolean lastLive=true;
+            boolean lastLive=true,initial=true;
             double previous;
+            long previousId;
             @Override public void run(){
                 if(!vehicle.equals(db.vehicleArg())){a.openTaxometer();return;}
                 boolean live=DriveService.driving;
-                if(!live && lastLive)previous=db.sum("SELECT meters FROM trips WHERE vehicle_id=? AND ended IS NOT NULL AND meters>0 ORDER BY ended DESC LIMIT 1",vehicle);
+                if(!live && lastLive){
+                    JSONObject row=db.query("SELECT id,meters FROM trips WHERE vehicle_id=? AND ended IS NOT NULL AND meters>0 ORDER BY ended DESC LIMIT 1",vehicle).optJSONObject(0);
+                    previous=row!=null?row.optDouble("meters"):0;
+                    previousId=row!=null?row.optLong("id"):0;
+                    if(!initial)ObdFuel.prepare(a,db,box,a::openTaxometer);
+                }
+                initial=false;
                 double km=(live?DriveService.tripMeters:previous)/1000;
                 String label=live?"Aktuell":"Letzte Fahrt";
-                DriveUi.updateText(trip,km>0 || live?label+fmt("  ·  %,.1f km\n",km)+c.trip(km):"Noch keine Fahrt");
+                DriveUi.updateText(trip,km>0 || live?label+fmt("  ·  %,.1f km\n",km)+c.trip(live?0:previousId,km):"Noch keine Fahrt");
                 lastLive=live;
                 if(trip.isAttachedToWindow())trip.postDelayed(this,1000);
             }
@@ -99,10 +124,10 @@ final class Taxometer {
         LinearLayout basis=ui.card(box,"Berechnungsgrundlage",BLUE);
         row(basis,"Seit dem Kauf",Double.isFinite(c.distance)?fmt("%,.0f km",c.distance):"–",TEXT);
         if(!db.calibrated())ui.add(basis,ui.text("Für die Strecke seit Kauf den Kilometerstand im Fahrzeugprofil kalibrieren.",14,AMBER));
-        row(basis,c.bookConsumption?"Ø aus Tankbuch":"Ø aus Eingabe",c.litres100>0?fmt("%.2f l/100 km",c.litres100):"–",TEXT);
+        row(basis,"Ø "+c.source(),c.litres100>0?fmt("%.2f l/100 km",c.litres100):"–",TEXT);
         row(basis,c.bookPrice?"Ø "+c.prices.label():"Ersatzpreis",c.litrePrice>0?euros(c.litrePrice,3)+" / l":"–",TEXT);
         if(!(c.litres100>0))ui.add(basis,ui.text("Für die Spritkosten fehlt der Verbrauch. Trage den Wert vom Bordcomputer ein oder erfasse zwei Volltankungen mit Kilometerstand.",14,AMBER));
-        ui.add(basis,ui.text("Alle Fahrten werden mit deinem aktuellen Kilometersatz geschätzt.",14,MUTED));
+        ui.add(basis,ui.text("Fahrten mit guter OBD-Abdeckung nutzen ihren eigenen Verbrauch. Der Preis pro Liter und die weiteren Kosten stammen aus der aktuellen Auswertung.",14,MUTED));
         ui.action(basis,"Tankbuch öffnen",BLUE,a::openTankBook);
         return box;
     }
@@ -166,7 +191,7 @@ final class Taxometer {
         fields.get("annualKm").addTextChangedListener(preview);
         preview.afterTextChanged(null);
         LinearLayout fuel=ui.card(box,"Kraftstoff",BLUE);
-        ui.add(fuel,ui.text("Zwei Volltankungen mit Kilometerstand liefern den Verbrauch. Ohne Tankbuchschnitt verwendet die App zuerst die Verbrauchsangabe aus dem Tankdialog. Für den Literpreis zählt der nach Litern gewichtete Belegpreis.",14,MUTED));
+        ui.add(fuel,ui.text("Volltankungen mit Kilometerstand liefern den Durchschnitt. Bis dahin kombiniert die App OBD und deine Verbrauchsangabe für fehlende Strecken. Der Literpreis ist nach Litern gewichtet.",14,MUTED));
         field(fuel,saved,"consumption","Ersatzverbrauch in l/100 km","Nur bei fehlendem Verbrauch");
         field(fuel,saved,"litrePrice","Ersatzpreis in €/l","Nur bei fehlendem Tankpreis");
         AlertDialog dialog=new DriveDialog(a).setTitle("Taxometer · "+name).setView(ui.scroll(box))

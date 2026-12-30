@@ -2,9 +2,9 @@
 
 Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
 
-## Android CAR 1.0.2 · Build 19
+## Android CAR 1.0.2 · Build 21
 
-Die Fahrtenliste zeigt die geschätzten Kosten pro Fahrt und Monat. Das Tankbuch berechnet die Preise getrennt nach Sorte über 30 Tage, 365 Tage und den gesamten Zeitraum. Ältere Paperless-Belege lassen sich anhand einer Vorschau prüfen.
+Das Taxometer zeigt den OBD-Verbrauch, die erfasste Strecke und die Quelle der Schätzung. Die Fahrtenliste enthält Kosten pro Fahrt und Monat. Das Tankbuch trennt die Preise nach Sorte.
 
 ## Downloads für Android 1.0.1 · Build 4
 
@@ -82,13 +82,19 @@ Die österreichischen Zusatzdaten stammen aus [OpenStreetMap](https://www.openst
 
 Über **Fahren → Taxometer** neben **Fahrzeug** öffnest du den Preis pro Kilometer, pro 100 km und für die laufende Fahrt. Im Stand nach Fahrtende erscheint die letzte gespeicherte Strecke mit dem aktuellen Kostensatz. Die Schnellaktion lässt sich unter **Cockpit und Bedienung** verschieben oder ausblenden.
 
-Unter **Einstellungen → Fahrzeug und Tank → Taxometer · Kilometerkosten** hinterlegst du deine Werte pro Fahrzeug. In **Fahrten** siehst du die Kosten pro Fahrt und für den ganzen Monat. Die Schätzung verwendet den aktuellen Kilometersatz auch für ältere Strecken. Fehlende Posten kennzeichnet die App mit „Teilbetrag“. Die Monatskosten und die in diesem Monat bezahlten Tankrechnungen sind getrennt ausgewiesen.
+Unter **Einstellungen → Fahrzeug und Tank → Taxometer · Kilometerkosten** hinterlegst du deine Werte pro Fahrzeug. In **Fahrten** siehst du die Kosten pro Fahrt und für den ganzen Monat. Die Schätzung verwendet den aktuellen Literpreis und die aktuellen Fahrzeugkosten auch für ältere Strecken. Fehlende Posten kennzeichnet die App mit „Teilbetrag“. Die Monatskosten und die in diesem Monat bezahlten Tankrechnungen sind getrennt ausgewiesen.
 
-- **Kraftstoff** verwendet den Verbrauch zwischen Volltankungen mit Kilometerstand und den nach Litern gewichteten Preis der Tankbucheinträge. Fehlt der Verbrauch, gilt die Angabe aus dem Tankdialog. Für fehlende Werte gibt es im Taxometer einen Ersatzverbrauch und einen Ersatzpreis.
+- **Kraftstoff** verwendet den nach Litern gewichteten Preis der gewählten Sorte. Der durchschnittliche Verbrauch stammt vorzugsweise aus Volltankungen mit Kilometerstand. Bis dahin kombiniert das Taxometer die erfassten OBD-Strecken mit der Verbrauchsangabe aus dem Tankdialog für die übrigen Kilometer. Für fehlende Werte gibt es im Taxometer einen Ersatzverbrauch und einen Ersatzpreis.
 - **Ölwechsel und sonstiger Service** teilen den jeweiligen Preis durch das Intervall in Kilometern. Ein im Service enthaltener Ölwechsel sollte nur einmal berücksichtigt werden.
 - **Weitere Wartung** verteilt einmalige Ausgaben seit dem Kauf auf die seitdem gefahrenen Kilometer. Garage-Einträge werden nicht zusätzlich eingerechnet.
 - **Fixkosten** verteilen den Jahresbetrag auf die Jahreskilometer. 900 € Versicherung bei 15.000 km ergeben 6 Cent pro Kilometer. Wenn das Kilometerfeld leer ist, schätzt die App die Fahrleistung ab 30 Tagen anhand der beendeten Fahrten des Fahrzeugs. Sie betrachtet höchstens die letzten 365 Tage. Bei unvollständiger Aufzeichnung empfiehlt sich eine eigene Angabe. Diese hat Vorrang.
 - **Wertverlust** verteilt die Differenz zwischen Kaufpreis und heutigem Fahrzeugwert auf die Kilometer seit Kauf. Ein Wertzuwachs wird mit 0 € Wertverlust angesetzt. Dafür braucht die App den Kilometerstand beim Kauf und einen kalibrierten aktuellen Stand. Die laufenden Kosten stehen auch separat in der Aufteilung.
+
+## OBD-Verbrauch im Taxometer
+
+Für die letzten 100 abgeschlossenen Fahrten mit Strecke wertet die App die gespeicherten GPS-Punkte und die zugehörigen OBD-Daten des Fahrzeugs aus. Pro Messpunkt verwendet sie bevorzugt den Kraftstoffdurchfluss in l/h. Fehlt er, kann sie aus dem Kraftstoffmassenstrom oder aus Luftmasse und gemessenem Breitband-Lambda desselben GPS-Punkts einen Schätzwert berechnen. Dafür braucht sie die Kraftstoffart aus OBD oder der Sortenauswahl. In den historischen Daten fehlen die genauen Zeitabstände zwischen einzelnen Sensorabfragen. Schätzungen können vom Bordcomputer abweichen.
+
+Die Auswertung summiert Liter über benachbarte Messpunkte einschließlich Leerlauf. Sie überspringt Messlücken über fünf Sekunden sowie Abschnitte mit fehlenden Durchflusswerten. Fahrten mit mindestens 250 m erfasster Strecke und mindestens 80 Prozent Abdeckung nach Strecke und Bewegungszeit erhalten einen eigenen Verbrauch. Der Monatsbetrag summiert die Schätzungen der einzelnen Fahrten. Ab insgesamt 5 km geeigneter Strecken steht ein nach Strecke gewichteter OBD-Schnitt bereit. Für fehlende Strecken gilt der Tankbuchschnitt oder die eigene Angabe. Wenn beides fehlt, kann der OBD-Schnitt auch diese Strecken schätzen.
 
 ## Spritpreise aus Paperless
 
