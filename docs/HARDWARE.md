@@ -9,7 +9,7 @@ Für Navigation und Fahrtenbuch genügt das Android-Gerät mit GPS. Der OBD-II-A
 | Fahrzeug | VW Golf 7 Variant, Baujahr 2015 |
 | Motor | 1.6 TDI, 81 kW (110 PS), Motorkennbuchstabe CXXB |
 | Smartphone | Samsung Galaxy A71 |
-| OBD-II | Bluetooth Classic über das serielle Profil SPP (RFCOMM), Modell noch offen |
+| OBD-II | **Vgate iCar Pro 2S** über Bluetooth Classic (SPP/RFCOMM) |
 
 ## Adapter verbinden
 
