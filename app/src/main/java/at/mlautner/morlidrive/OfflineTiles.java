@@ -260,6 +260,9 @@ final class OfflineTiles {
         if (options.outWidth < 1 || options.outHeight < 1 || options.outWidth > 1024 || options.outHeight > 1024) {
             return null;
         }
-        return android.graphics.BitmapFactory.decodeByteArray(bArr, 0, bArr.length);
+        options.inJustDecodeBounds=false;
+        options.inSampleSize=1;
+        while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>256)options.inSampleSize*=2;
+        return android.graphics.BitmapFactory.decodeByteArray(bArr, 0, bArr.length,options);
     }
 }

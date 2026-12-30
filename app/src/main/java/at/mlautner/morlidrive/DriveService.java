@@ -53,8 +53,18 @@ public final class DriveService extends android.app.Service implements android.l
     private final Runnable watchdog = new Runnable() { // from class: DriveService.1
         @Override // Runnable
         public void run() {
-            if (DriveService.this.lastValid >= 0 && android.os.SystemClock.elapsedRealtime() - DriveService.this.lastValid > 30000) {
+            long now=android.os.SystemClock.elapsedRealtime();
+            if (lastValid >= 0 && now-lastValid > 30000) {
                 DriveService.status = "GPS-Signal fehlt";
+            }
+            engine.navigating=RouteOverlay.active!=null;
+            long lastMotion=engine.lastMoving;
+            if(engine.checkStop(now)==TripEngine.Event.STOP){
+                // On complete signal loss, close at the last observation. Do not
+                // invent a point or add the timeout to the recorded driving time.
+                long end=System.currentTimeMillis()-(now-lastMotion);
+                if(latest!=null && latest.mono>=lastMotion)end=latest.wall;
+                finishTrip(end);
             }
             DriveService.this.handler.postDelayed(this, 5000L);
         }
@@ -167,15 +177,18 @@ public final class DriveService extends android.app.Service implements android.l
             pre.clear();
             tripMeters=engine.distanceM;
             driving=true;
-        }else if(event==TripEngine.Event.STOP && trip>=0){
-            trail.clear();
-            store.end(trip,wall);NasJob.schedule(this);
-            Garage.commute(this,store,trip);
-            SyncJob.schedule(this,store);
-            trip=-1;
-            tripMeters=0;
-            driving=false;
-        }
+        }else if(event==TripEngine.Event.STOP)finishTrip(wall);
+    }
+    private void finishTrip(long wall){
+        if(trip<0)return;
+        store.end(trip,Math.max(tripStarted,wall));
+        NasJob.schedule(this);
+        Garage.commute(this,store,trip);
+        SyncJob.schedule(this,store);
+        trail.clear();
+        trip=-1;
+        tripMeters=0;
+        driving=false;
     }
 
     @Override // android.location.LocationListener
@@ -231,11 +244,8 @@ public final class DriveService extends android.app.Service implements android.l
                 long j = this.trip;
                 if (j >= 0) {
                     this.store.point(j, fix, this.engine.distanceM);
-                    if(engine.active)trail.add(fix);else trail.clear();
-                    if (eventAccept == TripEngine.Event.STOP) {
-                        this.store.end(this.trip, fix.wall);NasJob.schedule(this);Garage.commute(this,store,this.trip);SyncJob.schedule(this,store);
-                        this.trip = -1L;
-                    }
+                    if(engine.active)trail.add(fix);
+                    if(eventAccept==TripEngine.Event.STOP)finishTrip(fix.wall);
                 }
             }
             driving = this.engine.active;
@@ -264,6 +274,9 @@ public final class DriveService extends android.app.Service implements android.l
         out.println("MorliDrive: gps="+running+" configured="+!store.obdMac().isEmpty()+" obdWorker="+(obd!=null && obd.isRunning())+" status="+ObdClient.status);
         // Only sensor availability, no measurements, adapter ID, VIN or location.
         ObdClient.Snapshot live=ObdClient.latest;
+        if(args!=null && java.util.Arrays.asList(args).contains("obd-health"))
+            out.println("Trip recording="+driving+" navigating="+(RouteOverlay.active!=null)+" gpsFresh="+
+                    (lastValid>=0 && android.os.SystemClock.elapsedRealtime()-lastValid<5000));
         if(live!=null && args!=null && java.util.Arrays.asList(args).contains("obd-health")){
             java.util.Set<Integer> reported=ObdClient.supported;
             java.util.Set<String> fresh=new java.util.TreeSet<>(),rawOnly=new java.util.TreeSet<>();

@@ -58,6 +58,21 @@ public class Drive14Test {
         assertEquals(0,e.distanceM,0);
         assertEquals(TripEngine.Event.STOP,e.obdSpeed(302000,0));
     }
+
+    @Test public void timeoutDoesNotRequireAnotherLocationOrBluetoothEvent(){
+        org.robolectric.android.controller.ServiceController<DriveService> service=
+                Robolectric.buildService(DriveService.class).create();
+        try(Store db=new Store(RuntimeEnvironment.getApplication())){
+            service.get().onSpeed(android.os.SystemClock.elapsedRealtime(),15);
+            assertTrue(DriveService.driving);
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(6));
+            Runnable timer=org.robolectric.util.ReflectionHelpers.getField(service.get(),"watchdog");
+            timer.run();
+            assertFalse(DriveService.driving);
+            assertEquals(0,db.sum("SELECT COUNT(*) FROM trips WHERE ended IS NULL"),0);
+            assertEquals(0,db.sum("SELECT COUNT(*) FROM points"),0);
+        }finally{service.destroy();}
+    }
     @Test public void gpsFallbackAndBuffer(){
         TripEngine e=new TripEngine();
         for(int i=0;i<15;i++)e.accept(point(i,10*i,36),true);

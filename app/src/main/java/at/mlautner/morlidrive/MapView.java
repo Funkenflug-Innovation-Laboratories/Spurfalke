@@ -33,6 +33,35 @@ final class MapView extends android.view.View {
     private final TripTrail trace = DriveService.trail;
     private boolean userZoom;
     private int zoom;
+    private boolean margin;
+
+    static int cacheBytes(int width,int height,long memory){
+        long count=((width+255L)/256+3)*((height+255L)/256+3);
+        return (int)Math.max(12L<<20,Math.min(Math.min(memory/6,64L<<20),count*256*256*4));
+    }
+
+    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
+        super.onSizeChanged(w,h,oldW,oldH);
+        int bytes=cacheBytes(w,h,Runtime.getRuntime().maxMemory());
+        tiles.resize(bytes);
+        margin=bytes>=((w+255L)/256+3)*((h+255L)/256+3)*256*256*4;
+    }
+
+    // Warm the surrounding ring only from a local MBTiles file. Never fetch
+    // off-screen network tiles or let a local miss suppress an online request.
+    private void warmLocal(double left,double top){
+        if(!margin || !offlineOnly || !pack.isFile() || !busy.isEmpty())return;
+        int n=1<<zoom;
+        int x0=(int)Math.floor(left/256),x1=(int)Math.floor((left+getWidth())/256);
+        int y0=(int)Math.floor(top/256),y1=(int)Math.floor((top+getHeight())/256);
+        for(int x=x0-1;x<=x1+1;x++)for(int y=Math.max(0,y0-1);y<=Math.min(n-1,y1+1);y++){
+            if(x>=x0 && x<=x1 && y>=y0 && y<=y1)continue;
+            int tx=Math.floorMod(x,n);
+            String key=zoom+"_"+tx+"_"+y;
+            if(tiles.get(key)==null)load(key,zoom,tx,y,false,true);
+            if(busy.size()>=4)return;
+        }
+    }
 
     MapView(android.content.Context context) {
         super(context);
@@ -215,6 +244,7 @@ final class MapView extends android.view.View {
             iFloor++;
             i3 = i3;
         }
+        warmLocal(dX,dY);
         this.line.reset();
         if(RouteOverlay.active==null && NavTools.prefs(getContext()).getBoolean("trail",false))for (int i4 = 0; i4 < this.trace.size(); i4++) {
             TripEngine.Fix fix = this.trace.get(i4);

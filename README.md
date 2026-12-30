@@ -2,7 +2,7 @@
 
 Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
 
-## Android CAR 1.0.2 · Build 11
+## Android CAR 1.0.2 · Build 12
 
 Die Kacheln in den beiden Sensoransichten lassen sich durch langes Drücken und Ziehen pro Fahrzeug anordnen. Das Cockpit zeigt eine gemeldete DPF-Regeneration und bietet den Turbo-Ladedruck als Anzeige. Die OBD-Auswertung ist auch während der Fahrt verfügbar.
 
@@ -55,6 +55,7 @@ Signierte APKs setzen SPURFALKE_KEYSTORE für den Pfad zur PKCS12-Datei und SPUR
 
 - **0°** neben der GPS-Taste richtet die Offline-Karte im Cockpit, im Vollbild und im Navi in Fahrtrichtung aus. Bei ausgeblendeten Tasten einmal auf die Karte tippen. Das Handy fest in der Halterung lassen. Die Karte folgt zunächst GPS. Mit Rotationssensor lernt die App die neue Richtung nach mindestens vier Sekunden gerader Fahrt ab 15 km/h bei gutem Empfang. Bei aktiver Bediensperre die Kalibrierung im Stand starten. Die GPS-Taste allein behält die Ausrichtung bei, langes Drücken wechselt zwischen Norden und Fahrtrichtung.
 - Beim Zoomen in der GPS-Nachführung behalten Doppeltipp, Zwei-Finger-Geste und Zoomtasten den Kartenmittelpunkt bei. Nach einer Berührung holt die Karte die letzte plausible Position nach. Nach manuellem Verschieben bleibt die freie Ansicht bis zur Rückkehr zur GPS-Nachführung erhalten.
+- Die Offline-Vektorkarte berechnet einen größeren Rand und lädt vor automatischen Zoomwechseln die nächste Stufe von der Mitte aus. Bei aktiver Route beginnt das Heranzoomen bei 130 km/h etwa einen Kilometer vor der Abzweigung. Ein manueller Zoom setzt die Automatik 30 Sekunden aus. Für lokale MBTiles hält die App bei genügend Speicher eine zusätzliche Kachelreihe bereit.
 - **Einstellungen → Cockpit und Bedienung → Bedienung nur im Stand** ist ab Werk aus. Mit dem Schalter begrenzt eine erkannte Bewegung die Bedienung. Frisches OBD-Tempo hat Vorrang vor GPS. Eine laufende Aufzeichnung allein sperrt die Menüs auch bei aktivierter Option nicht. Beim Fahrzeugwechsel wird die alte Fahrt geschlossen. Eingaben unterwegs einer mitfahrenden Person überlassen.
 - Das Tempolimit steht in der Kartenansicht, im Cockpit und in den Live-Sensoren. Ohne aktive Route nutzt die App einen österreichischen Offline-Index der ausdrücklich eingetragenen Geschwindigkeiten. Ein Strich bedeutet, dass die Zuordnung fehlt oder unsicher ist. Das Schild zeigt eine Kartenangabe. Beschilderung, zeitabhängige Limits, Fahrzeugklasse und aktuelle Sperren vor Ort beachten.
 - Die Hauptroute lässt sich starten, während die App die kürzere Alternative berechnet. Blau mit dunkelblauem Rand kennzeichnet die Hauptroute, Violett die Alternative. Die gefahrene Strecke verschwindet. Die GPS-Spur ohne Zielführung kann unter **Navigation und Sprachansagen** separat eingeschaltet werden.
@@ -63,6 +64,7 @@ Signierte APKs setzen SPURFALKE_KEYSTORE für den Pfad zur PKCS12-Datei und SPUR
 - Bei GPS-Ausfall erscheint nach drei Sekunden eine als geschätzt gekennzeichnete Position entlang der Route. Frisches OBD-Tempo einschließlich 0 hat Vorrang. Andernfalls gilt das letzte Tempo, begrenzt durch ein bekanntes Kartenlimit. Außerhalb kartierter Tunnel endet die Schätzung spätestens nach 90 Sekunden mit OBD oder 45 Sekunden ohne OBD. Bei einem erkannten Tunnel reicht das Zeitfenster bis zum Ausgang, maximal 15 Minuten mit OBD oder 10 Minuten ohne OBD. Die Anzeige hält vor dem nächsten Manöver, Zwischenziel oder Ziel. Erst nach GPS-Rückkehr werden Abbiegungen bestätigt. Das Fahrtenbuch und die Synchronisierung erhalten nur echte GPS-Punkte.
 - Unter **Einstellungen → Karte und Navigation → Navigation und Sprachansagen → Testansage abspielen** lässt sich die deutsche Offline-Stimme prüfen. Bei fehlender Stimme in den Android-Einstellungen ein deutsches Sprachpaket installieren. Abbiegungen und Ausfahrten bleiben bei ausgeblendeten Bedienelementen sichtbar. Bei schnellen Fahrten oder zugeordneten Ausfahrten gibt es eine Vorankündigung bis zu 1,5 km vorher.
 - Mit aktiver Zielführung startet die Aufzeichnung beim nächsten gültigen GPS-Punkt und übersteht längeren Stillstand. Ankunft oder Abbruch geben die automatische Fahrterkennung wieder frei. Das manuelle Stoppen des GPS-Dienstes beendet die Aufzeichnung.
+- Ohne aktive Zielführung prüft der Fahrdienst alle fünf Sekunden, ob seit mindestens fünf Minuten keine Bewegung mehr gemeldet wurde. Das beendet die Fahrt auch bei gleichzeitigem Verlust von GPS und OBD. Bei einem langen Empfangsausfall während der Fahrt kann dadurch eine neue Teilstrecke entstehen.
 
 ## Editionen für Android
 

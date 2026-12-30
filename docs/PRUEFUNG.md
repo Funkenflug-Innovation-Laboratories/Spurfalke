@@ -1,5 +1,9 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.2 · Build 12
+
+51 gezielte Android-Tests sowie die Java-Tests bestanden. Geprüft wurden der größere Kartenpuffer im Hoch- und Querformat, der Platzbedarf der Kacheln bei versetzter Mitte, das Vorladen der nächsten Zoomstufe, die stufenweise Annäherung an eine Ausfahrt bei simulierten 130 km/h und das Fahrtende ohne weitere GPS- oder OBD-Ereignisse. Die Probefahrt mit automatischem Zoom steht aus.
+
 ## Android CAR 1.0.2 · Build 11
 
 Alle 163 lokalen Android-Tests, die separaten Java-Tests und der Android-Build auf GitHub bestanden. Android Lint meldete 0 Fehler und 87 Warnungen. Die zusätzliche Warnung betrifft den fehlenden XML-Konstruktor der direkt im Java-Code erzeugten Kachelansicht.

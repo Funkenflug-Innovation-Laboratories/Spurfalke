@@ -16,10 +16,7 @@ public final class TripEngine {
     // Speed events arrive independently of GPS. Never invent a position for them.
     public Event obdSpeed(long mono,double kmh){
         if(!Double.isFinite(kmh) || kmh<0 || kmh>250 || mono<lastMoving)return Event.NONE;
-        if(kmh==0){
-            if(active && !navigating && lastMoving>=0 && mono-lastMoving>=STOP_MS){finish();return Event.STOP;}
-            return Event.NONE;
-        }
+        if(kmh==0)return checkStop(mono);
         lastMoving=mono;
         if(active)return Event.NONE;
         active=true;
@@ -47,7 +44,11 @@ public final class TripEngine {
         }
         if(!obdStopped && f.kmh>=3)lastMoving=Math.max(lastMoving,f.mono);
         if(!obdStopped && plausible)distanceM+=d;
-        if(!navigating && lastMoving>=0&&f.mono-lastMoving>=STOP_MS){finish();return Event.STOP;}
+        return checkStop(f.mono);
+    }
+    // Neither GPS nor Bluetooth is guaranteed to deliver a final zero.
+    public Event checkStop(long mono){
+        if(active && !navigating && lastMoving>=0 && mono-lastMoving>=STOP_MS){finish();return Event.STOP;}
         return Event.NONE;
     }
     public void finish(){active=false;candidate=-1;candidateM=0;candidateFirst=null;lastMoving=-1;}

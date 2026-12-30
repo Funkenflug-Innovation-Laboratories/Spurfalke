@@ -21,6 +21,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private final Sensor light;
     private final MountCompass compass;
     private final TileRendererLayer renderer;
+    private final MapZoom automatic;
     private final BuildingLayer buildings;
     private final VehicleArrow arrow;
     private final TextView street;
@@ -29,6 +30,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private LocalRoute preview;
 
     void clearDisplay(){
+        automatic.cancel();
         stopPan();
         camera.clear();hasBearing=false;
         compass.tunnelCourse=Double.NaN;
@@ -190,6 +192,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         int action=event.getActionMasked();
         org.mapsforge.map.model.MapViewPosition pos=map.getModel().mapViewPosition;
         if(action==MotionEvent.ACTION_DOWN){
+            automatic.cancel();
             beganFollowing=tracking && !selecting;
             pinchCenter=pos.getCenter();
             map.getTouchGestureHandler().setDoubleTapEnabled(!beganFollowing);
@@ -226,7 +229,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         }
         return true;
     }
-    void manualZoom(){manualUntil=android.os.SystemClock.elapsedRealtime()+30000;}
+    void manualZoom(){automatic.cancel();manualUntil=android.os.SystemClock.elapsedRealtime()+30000;}
     void gesture(MotionEvent event,boolean follow,Runnable center){
         int action=event.getActionMasked();
         if(pinching && action==MotionEvent.ACTION_CANCEL)return;
@@ -247,20 +250,26 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     static LatLong zoomCenter(boolean first,LatLong center,LatLong fix){
         return first?fix:center;
     }
+    // At 130 km/h the first step starts around 1 km before an exit. Preserve
+    // the short-distance detail thresholds at city speeds.
     static int autoLevel(double speed,int turn){
+        double mps=Math.min(160,Math.max(0,speed))/3.6;
         if(turn>=0 && turn<55 && speed<45)return 18;
-        if(turn>=0 && turn<130)return 17;
-        if(turn>=0 && turn<370)return 16;
+        if(turn>=0 && turn<Math.max(130,7*mps))return 17;
+        if(turn>=0 && turn<Math.max(370,15*mps))return 16;
+        if(turn>=0 && turn<28*mps && speed>=95)return 15;
         return speed>=95?14:speed>=58?15:16;
     }
     // Avoid repeatedly invalidating the entire tile set near a speed threshold.
     static int stableZoom(int current,double speed,int turn){
         int next=autoLevel(speed,turn);
         if(next==current || Math.abs(next-current)>1)return next;
-        if(current==14 && next==15 && speed>=90 && (turn<0 || turn>=370))return current;
+        if(current==14 && next==15 && speed<95 && speed>=90 && (turn<0 || turn>=370))return current;
         if(current==15 && next==16 && speed>=53 && (turn<0 || turn>=370))return current;
         if(current==18 && next==17 && turn>=0 && turn<65 && speed<50)return current;
-        if(current==17 && next==16 && turn>=130 && turn<155)return current;
+        if(current==17 && next==16 && turn>=130 && turn<Math.max(155,8*speed/3.6))return current;
+        if(current==16 && next==15 && turn>=370 && turn<Math.max(410,16*speed/3.6))return current;
+        if(current==15 && next==14 && turn>=0 && turn<30*speed/3.6)return current;
         return next;
     }
     void move(TripEngine.Fix fix,boolean follow,LatLong here){
@@ -294,8 +303,6 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         orient(follow);
         if(!tracking)invalidate();
         if(touching && tracking)catchUp=true;
-        if(follow && !touching && !selecting && renderer instanceof AheadTiles && isShown())
-            ((AheadTiles)renderer).ahead(map,here,heading,fix.kmh,now);
         if(buildings!=null){
             long gen=++roadGeneration;
             buildings.minimal=dark && options.getBoolean("simpleNight",false);
@@ -316,16 +323,25 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         if(!follow || touching || selecting || !first && !isAttachedToWindow())return;
         LatLong from=map.getModel().mapViewPosition.getCenter();
         int turn=g!=null && g.gap<=65?g.meters:-1;
-        if(now>=manualUntil && !map.getModel().mapViewPosition.animationInProgress() && options.getBoolean("zoom",true) && (first || now-zoomAt>=3500)){
-            int level=stableZoom(map.getModel().mapViewPosition.getZoomLevel(),fix.kmh,turn);
-            if(level!=map.getModel().mapViewPosition.getZoomLevel()){
+        if(now>=manualUntil && !map.getModel().mapViewPosition.animationInProgress() && options.getBoolean("zoom",true)){
+            int current=automatic.target();
+            int level=stableZoom(current,fix.kmh,turn);
+            if(first && level!=current){
                 stopPan();
                 map.getModel().mapViewPosition.setMapPosition(
                         new org.mapsforge.core.model.MapPosition(zoomCenter(first,from,here),(double)level,map.getMapRotation()),false);
                 zoomAt=now;
-                if(first)return;
+                return;
             }
-        }
+            if(isShown() && (now-zoomAt>=3500 || level==current || turn>=0 && level>current)){
+                int predicted=turn<0?-1:Math.max(0,turn-(int)Math.round(fix.kmh/3.6*3));
+                int upcoming=stableZoom(level,fix.kmh,predicted);
+                automatic.update(here,level,upcoming);
+                if(level!=current)zoomAt=now;
+            }
+        }else automatic.cancel();
+        if(!automatic.busy() && renderer instanceof AheadTiles && isShown())
+            ((AheadTiles)renderer).ahead(map,here,heading,fix.kmh,now);
         double shift=LocalRoute.distance(from.latitude,from.longitude,here.latitude,here.longitude);
         if(!first && fix.kmh<3 && shift<Math.min(10,fix.accuracy))return;
         if(first || shift>150){stopPan();map.setCenter(here);}
@@ -444,6 +460,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             buildings.dark=dark;
             map.getLayerManager().getLayers().add(buildings);
         } else { renderer=null; buildings=null; }
+        automatic=new MapZoom(map,renderer instanceof AheadTiles?(AheadTiles)renderer:null);
         addView(map,-1,-1);
         arrow=new VehicleArrow(getContext());
         int side=new DriveUi(getContext()).dp(56);
@@ -526,6 +543,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
 
     @Override protected void onDetachedFromWindow() {
+        automatic.cancel();
         removeCallbacks(checkZoom);
         map.animate().cancel();map.setAlpha(1f);
         stopPan();
@@ -540,7 +558,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
 
     @Override public void onVisibilityAggregated(boolean visible) {
         super.onVisibilityAggregated(visible);
-        if (visible) configure(); else stopSensor();
+        if (visible) configure(); else {automatic.cancel();stopSensor();}
     }
 
     @Override public void onAccuracyChanged(Sensor sensor,int accuracy) {}
@@ -602,7 +620,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
 
     void orient(boolean follow) {
         tracking=follow && !selecting;
-        if(!tracking)stopPan();
+        if(!tracking){automatic.cancel();stopPan();}
         double bearing=Double.isFinite(override)?override:compass.heading(DriveService.heading);
         boolean north=prefs.getBoolean("northUp",false);
         // Keep the frame still while the user is exploring the map.
@@ -702,13 +720,23 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         int w=right-left,h=bottom-top;
         int cy=anchor(h);
         int mh=map.getMeasuredHeight();
+        int tile=map.getModel().displayModel.getTileSize();
+        long memory=Runtime.getRuntime().maxMemory();
+        double factor=frameFactor(w,mh,tile,memory);
+        org.mapsforge.map.model.FrameBufferModel buffer=map.getModel().frameBufferModel;
+        if(w>0 && mh>0 && buffer.getOverdrawFactor()!=factor)buffer.setOverdrawFactor(factor);
+        if(renderer!=null && renderer.getTileCache() instanceof org.mapsforge.map.layer.cache.InMemoryTileCache){
+            org.mapsforge.map.layer.cache.InMemoryTileCache cache=
+                    (org.mapsforge.map.layer.cache.InMemoryTileCache)renderer.getTileCache();
+            int capacity=cacheCapacity(w,mh,tile,memory);
+            if(capacity>cache.getCapacity())cache.setCapacity(capacity);
+        }
         map.layout(0,cy-mh/2,w,cy-mh/2+mh);
         map.setPivotX(w/2f);
         map.setPivotY(mh/2f);
         map.setCameraDistance(Math.max(1,h+barHeight(upperBar,false)+below(false))*3f*getResources().getDisplayMetrics().densityDpi/72f);
         map.setRotationX(tilted ? arrow.angle : 0);
-        map.setScaleX(tilted ? 1.30f : 1);
-        map.setScaleY(tilted ? 1.30f : 1);
+        automatic.setBase(tilted ? 1.30f : 1);
         int r=arrow.getLayoutParams().width/2;
         arrow.layout(w/2-r,cy-r,w/2+r,cy+r);
         if(street.getVisibility()==VISIBLE){
@@ -717,19 +745,29 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         }
         ribbon.layout(0,0,w,ribbon.getMeasuredHeight());
         rotateMap();
-        if(renderer!=null && renderer.getTileCache() instanceof org.mapsforge.map.layer.cache.InMemoryTileCache){
-            org.mapsforge.map.layer.cache.InMemoryTileCache cache=
-                    (org.mapsforge.map.layer.cache.InMemoryTileCache)renderer.getTileCache();
-            int capacity=cacheCapacity(w,mh,map.getModel().displayModel.getTileSize(),Runtime.getRuntime().maxMemory());
-            if(capacity>cache.getCapacity())cache.setCapacity(capacity);
-        }
+    }
+
+    private static int tileLimit(int tile,long memory){
+        long budget=memory/5/(4L*tile*tile);
+        // On the A71 the tilted full-screen buffer can overlap eight rows
+        // and columns, plus up to five look-ahead tiles.
+        if(memory>=(256L<<20) && tile<=704)budget=Math.max(budget,69);
+        return (int)Math.max(48,Math.min(256,budget));
+    }
+
+    static double frameFactor(int w,int h,int tile,long memory){
+        double diagonal=Math.hypot(w,h);
+        if(diagonal==0)return 1.2;
+        // Double buffering, four bytes per pixel. Bound the extra area and
+        // leave cache slots for tiles that straddle the edges and for turns.
+        double baseline=1.2*diagonal;
+        double maxSide=Math.sqrt(baseline*baseline+memory/12.0/8);
+        double cachedSide=(Math.floor(Math.sqrt(tileLimit(tile,memory)-5))-1)*tile;
+        return Math.max(1.2,Math.min(1.40,Math.min(maxSide,cachedSide)/diagonal));
     }
 
     static int cacheCapacity(int w,int h,int tile,long memory){
-        int side=(int)Math.ceil(Math.hypot(w,h)*1.35/tile)+3;
-        long budget=memory/5/(4L*tile*tile);
-        // Large high-density tiles would otherwise never grow beyond the initial 48.
-        if(memory>=(256L<<20) && tile<=704)budget=Math.max(budget,60);
-        return (int)Math.max(48,Math.min(256,Math.min(budget,side*side)));
+        int side=(int)Math.ceil(Math.hypot(w,h)*frameFactor(w,h,tile,memory)/tile)+3;
+        return Math.min(tileLimit(tile,memory),side*side);
     }
 }
