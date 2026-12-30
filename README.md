@@ -2,9 +2,11 @@
 
 Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
 
-## Android 1.0.1 · Build 4
+**Welche Version soll ich installieren?** Für einen Pkw nimm die **CAR-APK** aus der Tabelle. Für Navigation und Fahrtenbuch reicht das Smartphone. Für Live-Daten aus dem Auto brauchst du zusätzlich einen passenden OBD-II-Adapter.
 
-Mit **0°** richtest du die Karte in Fahrtrichtung aus. Die Karte hält die Position beim Einblenden der Leisten. CAR fragt fehlende Tank- und Ölwerte erneut ab. Welche Werte ankommen, hängt vom Fahrzeug und vom OBD-Adapter ab.
+[Getestete Hardware und Einrichtung](docs/HARDWARE.md) · [Bedienung](#bedienung-und-navigation) · [Umstieg von CAR Test](#wechsel-von-der-android-testversion)
+
+## Android-Downloads · 1.0.1 (Build 4)
 
 | Signierte APK | Einsatz |
 | --- | --- |
@@ -14,7 +16,15 @@ Mit **0°** richtest du die Karte in Fahrtrichtung aus. Die Karte hält die Posi
 
 Alle Editionen nutzen das Pkw-Profil. Die Routenplanung prüft keine Lkw-Beschränkungen, Fahrzeughöhe oder Gewichtsgrenzen.
 
+Mit **0°** richtest du die Karte in Fahrtrichtung aus. Die Karte hält die Position beim Einblenden der Leisten. CAR fragt fehlende Tank- und Ölwerte erneut ab. Welche Werte ankommen, hängt vom Fahrzeug und vom OBD-Adapter ab.
+
 [Versionshinweise](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.1) · [SHA-256](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/SHA256SUMS.txt) · [Testergebnisse](docs/PRUEFUNG.md) · [Alle Releases](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)
+
+## Warum finde ich auch 0.7.0 und 0.9.x?
+
+- **MorliDrive 0.7.0** und die **0.9.x-Testreihe** gehören zum [Vorgängerprojekt](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive). Die Markierung „Latest“ auf GitHub gilt jeweils für das einzelne Repository.
+- **Spurfalke ab 1.0.0** hat eigene App-Kennungen. Wer neu einsteigt, kann die APK oben direkt installieren.
+- **CAR 1.0.2 (Build 12)** ist ein [Entwicklungsstand](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/tree/2753ecfba6da1502a53437489d5c6250cfe7e98f). Die Tabelle oben verlinkt veröffentlichte APKs.
 
 **Frühere Versionen** · [1.0.0 Build 2 mit APKs](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0%2B2) · [1.0.0 Build 1 als Quellstand](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0) · [MorliDrive und Spurfalke Lab bis 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive)
 
