@@ -135,11 +135,8 @@ public final class NavigationActivity extends Activity {
                 if(overview || choice!=null || picking || !v.isAttachedToWindow() || isFinishing() || isDestroyed())return;
                 follow=true;
                 centerButton.setSelected(true);
-                TripEngine.Fix here=fix();
-                if(here!=null){
-                    map.setCenter(new LatLong(here.lat,here.lon));
-                    scene.locate(true,new LatLong(here.lat,here.lon));
-                }
+                scene.orient(true);
+                scene.recenter();
             });
             scene.gesture(e,follow,()->{if(!picking && !busy && (destination==null || route!=null))recenter();});
             return false;
@@ -159,7 +156,7 @@ public final class NavigationActivity extends Activity {
         cross=new TargetCross(this);
         mapPanel.addView(cross,new FrameLayout.LayoutParams(-1,-1));
         cross.setVisibility(View.GONE);
-        centerButton=CenterButton.attach(mapPanel,this::recenter);
+        centerButton=CenterButton.attach(mapPanel,this::recenter,scene);
         scene.surroundingBars(row);
         chrome.bind(row,centerButton);
         centerButton.setSelected(true);
@@ -531,7 +528,7 @@ public final class NavigationActivity extends Activity {
             scene.orient(false);
             chrome.bind();
             toolbar.setVisibility(View.GONE);
-            centerButton.setVisibility(View.GONE);
+            centerButton.hidePair();
             banner.setText(demoTarget==null?"Ziel im Fadenkreuz":"Simulation · Start im Fadenkreuz");
             ((Button)picker.getChildAt(1)).setText(demoTarget==null?"Ziel wählen":"Start wählen");
             detail.setText("Karte verschieben und mit zwei Fingern zoomen");
@@ -593,9 +590,10 @@ public final class NavigationActivity extends Activity {
         follow=true;
         centerButton.setSelected(true);
         TripEngine.Fix f=fix();
-        if(f!=null){
-            scene.locate(true,new LatLong(f.lat,f.lon));
-            map.setCenter(new LatLong(f.lat,f.lon));
+        scene.orient(true);
+        if(f!=null || scene.hasEstimate()){
+            if(f!=null && !scene.hasEstimate())scene.move(f,true,new LatLong(f.lat,f.lon));
+            scene.recenter();
             if(map.getModel().mapViewPosition.getZoomLevel()<14)map.getModel().mapViewPosition.setZoomLevel((byte)16,false);
             return;
         }
@@ -675,7 +673,7 @@ public final class NavigationActivity extends Activity {
                     overlay.show(new RouteOverlay.Trip(demo,end));
                     chrome.bind();
                     toolbar.setVisibility(View.GONE);
-                    centerButton.setVisibility(View.GONE);
+                    centerButton.hidePair();
                     player.setVisibility(View.VISIBLE);
                     pauseButton.setText(R.string.nav_pause);speedButton.setText(getString(R.string.nav_speed,1));
                     sign.setVisibility(View.GONE);
@@ -778,7 +776,7 @@ public final class NavigationActivity extends Activity {
     private void compare(LocalRoute first,LocalRoute second,LatLong dest,int token){
         chrome.bind();
         toolbar.setVisibility(View.GONE);
-        centerButton.setVisibility(View.GONE);
+        centerButton.hidePair();
         follow=false;
         scene.clearDisplay();
         scene.picking(true);
@@ -950,15 +948,14 @@ public final class NavigationActivity extends Activity {
         if(f==null){scene.clearDisplay();if(route!=null || waiting){banner.setText(R.string.nav_gps);if(!showProgress)detail.setText(R.string.nav_eta);}return;}
         if(waiting)calculate();
         LatLong here=new LatLong(f.lat,f.lon);
-        scene.locate(follow,here);
         if(follow){
-            if(lastFix==0)map.setCenter(here);
             if(lastFix==0 && map.getModel().mapViewPosition.getZoomLevel()<14)map.getModel().mapViewPosition.setZoomLevel((byte)16,false);
         }
         if(route!=null && !busy && (route.via.size()-route.passed!=plan.via.size() || route.pause!=plan.pause)){
             plan=new Itinerary(route);overlay.markers(plan);
         }
         scene.move(f,follow,here);
+        if(follow && lastFix==0)scene.recenter();
         if(lastFix==f.mono && (trip==null || trip.off<2))return;
         lastFix=f.mono;
         if(route==null||busy)return;

@@ -119,14 +119,27 @@ public final class ObdCodec {
             }
             if(t.matches("7E[89A-F][0-9A-F]+"))t=t.substring(3);
             else if(t.matches("18DAF1[0-9A-F]{2}[0-9A-F]+"))t=t.substring(8);
-            if(t.matches("0[3-7]"+prefix+"[0-9A-F]+") && t.length()==2+Integer.parseInt(t.substring(0,2),16)*2)
-                t=t.substring(2);
+            t=singleFrame(t,prefix);
             if(t.startsWith(prefix) && t.length()>4 && t.length()%2==0 && t.matches("[0-9A-F]+"))
                 result.add(t.substring(4));
         }
         if(numbered!=null && numbered.length()>4 && numbered.length()%2==0 && numbered.indexOf(prefix)==0)
             result.add(numbered.substring(4));
         return result;
+    }
+
+    // ELM clones may retain the ISO-TP length, the CAN DLC and all eight
+    // bytes of a padded frame. Never truncate an unframed or short reply.
+    static String singleFrame(String t,String prefix){
+        if(t.length()==17 && t.startsWith("8"))t=t.substring(1);
+        if(t.length()==18 && t.startsWith("08"))t=t.substring(2);
+        if(t.length()>=6 && t.charAt(0)=='0' && t.startsWith(prefix,2)){
+            int bytes=Character.digit(t.charAt(1),16);
+            int end=2+2*bytes;
+            if(bytes>=3 && bytes<=7 && (t.length()==end || t.length()==16) && t.matches("[0-9A-F]+"))
+                return t.substring(2,end);
+        }
+        return t;
     }
 
     public static Set<Integer> supported(String response,int base){
@@ -140,9 +153,12 @@ public final class ObdCodec {
     }
 
     public static double decode(String response,int pid){
+        return decodePayloads(payloads(response,pid),pid);
+    }
+    static double decodePayloads(List<String> payloads,int pid){
         Signal s=find(pid);
         if(s==null)return Double.NaN;
-        for(String hex:payloads(response,pid))
+        for(String hex:payloads)
             if(hex.length()==s.bytes*2)return convert(pid,Long.parseLong(hex,16));
         return Double.NaN;
     }

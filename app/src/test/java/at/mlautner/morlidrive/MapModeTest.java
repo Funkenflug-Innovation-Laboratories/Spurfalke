@@ -42,6 +42,15 @@ public class MapModeTest {
         assertTrue(Double.isNaN(MapMode.bearing(null,point(1,15,2),30,Double.NaN)));
     }
 
+    @Test public void isolatedDriftAfterLongStopDoesNotMoveMap(){
+        MapMode.Camera c=new MapMode.Camera();
+        assertTrue(c.accept(point(0,15,0),Double.NaN));
+        for(int i=1;i<=30;i++)assertFalse(c.accept(point(i*1000,15,0),Double.NaN));
+        assertFalse(c.accept(point(31000,16,0),Double.NaN));
+        assertFalse(c.accept(point(32000,15,0),Double.NaN));
+        assertTrue(c.accept(point(33000,15.00013,36),90));
+    }
+
     @Test public void crossesNorthOnShortestArc() {
         double heading=MapMode.bearing(null,point(1,15,32),3,357);
         assertTrue(heading<4 || heading>357);

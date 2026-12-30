@@ -5,6 +5,13 @@ import static org.junit.Assert.*;
 
 public class MountCompassTest {
     private static final float[] FLAT={1,0,0,0,1,0,0,0,1};
+    @Test public void correctsPersistentDiagonalHeadingAcrossNorth(){
+        double bias=0;
+        for(int i=0;i<5;i++)bias=MountCompass.straightBias(327,bias,2);
+        assertEquals(0,MapMode.delta(327+bias,2),.2);
+        for(int i=0;i<5;i++)bias=MountCompass.straightBias(28,bias,359);
+        assertEquals(0,MapMode.delta(28+bias,359),.4);
+    }
     private static final float[] VERTICAL={1,0,0,0,0,-1,0,1,0};
     private static final float[] LANDSCAPE={0,-1,0,0,0,-1,1,0,0};
     private static float[] turn(float[] r,double degrees){

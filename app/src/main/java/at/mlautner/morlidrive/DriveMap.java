@@ -112,7 +112,7 @@ final class DriveMap extends FrameLayout {
 
     void attachCenter(FrameLayout frame, Runnable request) {
         if (raster!=null) { raster.attachCenter(frame,request); return; }
-        center=CenterButton.attach(frame,()->{ followGps(); request.run(); });
+        center=CenterButton.attach(frame,()->{ followGps(); request.run(); },scene);
         center.setSelected(follow);
     }
 
@@ -132,7 +132,7 @@ final class DriveMap extends FrameLayout {
     void followGps() {
         if (raster!=null) { raster.followGps(); return; }
         setFollow(true);
-        if (last!=null) vector.setCenter(new LatLong(last.lat,last.lon));
+        scene.recenter();
     }
 
     void update(TripEngine.Fix fix,boolean driving) {
@@ -147,7 +147,6 @@ final class DriveMap extends FrameLayout {
         if(scene.estimate(fix,follow))return;
         if (fix==null || (last!=null && last.mono==fix.mono)) return;
         LatLong here=new LatLong(fix.lat,fix.lon);
-        scene.locate(follow,here);
         // Only one writer for the initial zoom. Mapsforge's asynchronous animator
         // can otherwise overwrite the scale selected by the first GPS fix.
         if (follow && last==null && !userZoom && !NavTools.prefs(getContext()).getBoolean("zoom",true))

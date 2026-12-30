@@ -27,7 +27,7 @@ final class SensorHistory {
         series(vehicle,VehicleDashboard.TRIP).add(sec,metres/1000);
         double flow=data==null?Double.NaN:data.litresPerHour();
         for(ObdCodec.Signal s:ObdCodec.SIGNALS){
-            double v=s.pid==94?flow:data==null?Double.NaN:data.get(s.pid);
+            double v=s.pid==94?flow:data==null?Double.NaN:data.display(s.pid);
             if(Double.isFinite(v) || history.containsKey(s.pid))series(vehicle,s.pid).add(sec,v);
         }
         double speed=data==null?Double.NaN:data.get(13);

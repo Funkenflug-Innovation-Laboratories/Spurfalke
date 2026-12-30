@@ -1,12 +1,28 @@
-# Spurfalke 1.0.0
+# Spurfalke
 
-Spurfalke verbindet Offline-Navigation, Fahrtenbuch und Fahrzeugdaten. Die drei Android-Editionen haben eigene Paketkennungen. Der [iPhone-Prototyp](ios/README.md) hat ein separates SwiftUI-Projekt. Beide Plattformen lesen [denselben Fahrzeugkatalog](vehicles/catalog.json).
+Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
+
+## Android 1.0.1 · Build 4
+
+Mit **0°** richtest du die Karte in Fahrtrichtung aus. Die Karte hält die Position beim Einblenden der Leisten. CAR fragt fehlende Tank- und Ölwerte erneut ab. Welche Werte ankommen, hängt vom Fahrzeug und vom OBD-Adapter ab.
+
+| Signierte APK | Einsatz |
+| --- | --- |
+| [CAR](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/Spurfalke-CAR-1.0.1.apk) | Pkw mit GPS und optionalem OBD-Adapter |
+| [Motorcycle](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/Spurfalke-Motorcycle-1.0.1.apk) | GPS und Tankbuch ohne Bluetooth-OBD |
+| [LKW](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/Spurfalke-LKW-1.0.1.apk) | Testversion mit GPS und Standard-OBD |
+
+Alle Editionen nutzen das Pkw-Profil. Die Routenplanung prüft keine Lkw-Beschränkungen, Fahrzeughöhe oder Gewichtsgrenzen.
+
+[Versionshinweise](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.1) · [SHA-256](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/SHA256SUMS.txt) · [Testergebnisse](docs/PRUEFUNG.md) · [Alle Releases](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)
+
+**Frühere Versionen** · [1.0.0 Build 2 mit APKs](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0%2B2) · [1.0.0 Build 1 als Quellstand](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0) · [MorliDrive und Spurfalke Lab bis 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive)
 
 ## Wechsel von der Android-Testversion
 
 Ab 1.0.0 gelten neue Paketkennungen und eine neue Android-Release-Signatur. Die alte Testversion kann parallel installiert bleiben. Nur eine App für die Aufzeichnung verwenden.
 
-1. Spurfalke CAR Test 0.9.30 und Spurfalke CAR 1.0.0 auf demselben Gerät installieren. Die neue App muss noch im Einrichtungsbildschirm sein. Android 9 oder neuer ist erforderlich.
+1. [Spurfalke CAR Test 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive/releases/tag/v0.9.30) und Spurfalke CAR 1.x auf demselben Gerät installieren. Die neue App muss noch im Einrichtungsbildschirm sein. Android 9 oder neuer ist erforderlich.
 2. In der Test-App unter **Einstellungen → Daten und Hilfe → Wechsel zu Spurfalke 1.0** die Übernahme freigeben. Die Aufzeichnung wird beendet. Die Freigabe erlischt nach zehn Minuten oder nach dem Import.
 3. In der neuen App **Testdaten übernehmen** antippen. Die Apps überprüfen die Signaturen. Der Import prüft die Kopien der Offline-Dateien und übernimmt Fahrzeuge, Tankbuch, Fahrten, Einstellungen aus der Datenbank, Navigationsoptionen und unterstützte API-Zugänge. Die alte Kopie bleibt bestehen.
 4. Zugänge für Paperless, Dawarich und die Markierungssynchronisierung werden auf dem Gerät neu verschlüsselt und auf Lesbarkeit geprüft. Die FIN wird beim nächsten Verbinden erneut gelesen. NAS-Zugänge und Systemberechtigungen separat einrichten.
@@ -33,6 +49,8 @@ Signierte APKs setzen SPURFALKE_KEYSTORE für den Pfad zur PKCS12-Datei und SPUR
 
 ## Bedienung und Navigation
 
+- **0°** neben der GPS-Taste richtet die Offline-Karte im Cockpit, im Vollbild und im Navi in Fahrtrichtung aus. Bei ausgeblendeten Tasten einmal auf die Karte tippen. Das Handy fest in der Halterung lassen. Die Karte folgt zunächst GPS. Mit Rotationssensor lernt die App die neue Richtung nach mindestens vier Sekunden gerader Fahrt ab 15 km/h bei gutem Empfang. Bei aktiver Bediensperre die Kalibrierung im Stand starten. Die GPS-Taste allein behält die Ausrichtung bei, langes Drücken wechselt zwischen Norden und Fahrtrichtung.
+- Beim Zoomen in der GPS-Nachführung behalten Doppeltipp, Zwei-Finger-Geste und Zoomtasten den Kartenmittelpunkt bei. Nach einer Berührung holt die Karte die letzte plausible Position nach. Nach manuellem Verschieben bleibt die freie Ansicht bis zur Rückkehr zur GPS-Nachführung erhalten.
 - **Einstellungen → Cockpit und Bedienung → Bedienung nur im Stand** ist ab Werk aus. Mit dem Schalter begrenzt eine erkannte Bewegung die Bedienung. Frisches OBD-Tempo hat Vorrang vor GPS. Eine laufende Aufzeichnung allein sperrt die Menüs auch bei aktivierter Option nicht. Beim Fahrzeugwechsel wird die alte Fahrt geschlossen. Eingaben unterwegs einer mitfahrenden Person überlassen.
 - Das Tempolimit steht in der Kartenansicht, im Cockpit und in den Live-Sensoren. Ohne aktive Route nutzt die App einen österreichischen Offline-Index der ausdrücklich eingetragenen Geschwindigkeiten. Ein Strich bedeutet, dass die Zuordnung fehlt oder unsicher ist. Das Schild zeigt eine Kartenangabe. Beschilderung, zeitabhängige Limits, Fahrzeugklasse und aktuelle Sperren vor Ort beachten.
 - Die Hauptroute lässt sich starten, während die App die kürzere Alternative berechnet. Blau mit dunkelblauem Rand kennzeichnet die Hauptroute, Violett die Alternative. Die gefahrene Strecke verschwindet. Die GPS-Spur ohne Zielführung kann unter **Navigation und Sprachansagen** separat eingeschaltet werden.
@@ -57,10 +75,11 @@ Die österreichischen Zusatzdaten stammen aus [OpenStreetMap](https://www.openst
 ## Tanken und Live-Sensoren
 
 - **Tanken** öffnet das Tankbuch direkt. Eine laufende Aufzeichnung, GPS-Drift oder fehlender Empfang verhindern den Eintrag nicht. Während der Fahrt die Eingabe einer mitfahrenden Person überlassen. Die Fahrterkennung läuft weiter.
-- **Tank % einstellen** im Cockpit oder die Tankkachel unter **Fahrzeug → Live-Sensoren** öffnet den Füllstand. Ein aktueller OBD-Prozentwert hat Vorrang. Ein eigener Prozentwert ohne Verbrauch oder Tankgröße erscheint als „manuell“. Er ändert sich während der Fahrt nicht. Mit Tankgröße und Durchschnittsverbrauch oder einem passenden Tankbuchschnitt berechnet die App einen Schätzwert (≈). Bei fehlenden Daten bleibt der Wert offen.
+- Die Tankanzeige im Cockpit oder die Tankkachel unter **Fahrzeug → Live-Sensoren** öffnet den Füllstand. Ein aktueller OBD-Prozentwert hat Vorrang. Ein eigener Prozentwert ohne Verbrauch oder Tankgröße erscheint als manueller Startwert. Bei **Ø fehlt** den Durchschnittsverbrauch in l/100 km eintragen und die Felder für Füllstand und Tageszähler leer lassen. So bleibt der bisherige Start erhalten. Mit Tankgröße und Durchschnittsverbrauch oder einem passenden Tankbuchschnitt berechnet die App den Resttank (≈).
 - Eine Volltankung ohne Kilometerstand kann zwischen zwei Fahrten als Startwert dienen. Wenn der Eintrag erst später erfolgt, unter **Tanken → Tankstand → Tageszähler seit Volltanken** die bereits gefahrenen Kilometer eintragen. Dazu sind Tankgröße und Durchschnittsverbrauch für die Restberechnung nötig. Die App rechnet nur ab dem letzten Startwert. Nachträglich eingetragene Teilbetankungen vor diesem Startwert sind im Tageszähler nicht berücksichtigt. Das Fahrtenbuch und der kalibrierte Gesamtzähler bleiben unverändert.
-- **Fahrzeug → Live-Sensoren** zeigt zuerst Tank, Motoröltemperatur, Verbrauch in l/h und l/min. Die drei Standardabfragen 01 2F, 01 5C und 01 5E laufen auch bei unvollständiger Sensorliste. Nach einer fehlenden Antwort versucht es die App nach 30 Sekunden erneut. Ein hängender optionaler Befehl wird beim Wiederverbinden übersprungen.
+- **Fahrzeug → Live-Sensoren** zeigt zuerst Tank, Motoröltemperatur, Verbrauch in l/h und l/min. Die drei Standardabfragen 01 2F, 01 5C und 01 5E laufen auch bei unvollständiger Sensorliste. Bei fehlenden Tank- und Ölwerten wiederholt die App die Abfrage zweimal nach je mindestens 2,5 Sekunden, danach alle 30 Sekunden. Ein Messwert bleibt maximal 15 Sekunden gültig. Motoröltemperatur ist auch als eigenes Cockpit-Feld wählbar.
+- **CAR ab 1.0.1** bietet im Tankdialog die Option **VW-Kombiinstrument für Tank und Öl lesen**. Sie ist pro Profil abschaltbar und standardmäßig aus. Nur bei fehlenden Standardwerten und passendem Adapter fragt die App über CAN das Kombiinstrument ab. Für Prozentwerte die richtige Tankgröße eintragen. Angaben des Kombiinstruments sind in den Live-Sensoren mit „VW“ gekennzeichnet. Bei der ersten Nutzung mit der Fahrzeuganzeige vergleichen. Die Unterstützung hängt vom Kombiinstrument ab.
 - Wenn der Motor keine l/h liefert, kann die App für erkanntes Benzin oder Diesel den Kraftstoffmassenstrom oder zeitlich passende Messwerte für Luftmasse und Breitband-Lambda nutzen. Solche Werte tragen ein ≈. Die App rechnet l/h durch 60 in l/min um. Ohne geeignete Quelle bleibt die Anzeige leer. Weder Kühlmitteltemperatur noch Motorlast ersetzen fehlende Sensoren.
-- Der Katalog enthält 88 auswertbare Standardwerte. Die Liste richtet sich nach dem Fahrzeug. Die Rohdaten der gemeldeten Modus-01-Abfragen stehen darunter in Hexadezimalform. Die Funktion sendet keine Schreibbefehle und fragt keine herstellerspezifischen Steuergeräte ab.
+- Der Katalog enthält 88 auswertbare Standardwerte. Die Liste richtet sich nach dem Fahrzeug. Die Rohdaten der gemeldeten Modus-01-Abfragen stehen darunter in Hexadezimalform. Die VW-Option verwendet ausschließlich die beiden [Leseabfragen für Tank und Öl](https://vwts.ru/forum/topic/245945/) am Kombiinstrument (714 → 77E, 22 2206 in Litern und 22 202F mit einem Offset von −58 °C). Sie setzt die [ELM327-Adressierung](https://www.elmelectronics.com/wp-content/uploads/2016/07/ELM327DS.pdf) danach zurück. VW-Werte fließen nur in die Anzeige und den Live-Verlauf ein. Die Rohdaten und die Messwertspalten im Fahrtenbuch bleiben den Standardabfragen vorbehalten.
 - Die Kurven für die letzten 60 Sekunden laufen im Fahrdienst auch bei geschlossener Sensoransicht und im Stand. Unter **OBD und Sensoren → Sensoraufzeichnung und Warnungen** lassen sich die zusätzlichen Abfragen und die Speicherung zu GPS-Punkten getrennt steuern. Die dauerhafte Fahrtenbuchaufzeichnung bleibt an aufgezeichnete Fahrten mit gültigen GPS-Punkten gebunden. Die Messwertspalten enthalten empfangene Werte, keine geschätzten Verbräuche oder manuellen Prozentwerte.
 - Beide Kartendarstellungen folgen der Spur aus dem Fahrdienst. Sie berücksichtigen beim Wiederöffnen die zuletzt aufgezeichneten Punkte der aktuellen Fahrt (bis zu 3.000). Bei GPS-Lücken über fünf Sekunden oder unplausiblen Sprüngen beginnt ein neuer Linienabschnitt.

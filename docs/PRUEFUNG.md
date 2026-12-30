@@ -1,4 +1,16 @@
-# Prüfung von Spurfalke 1.0.0
+# Prüfung von Spurfalke
+
+## Android CAR 1.0.1 · Build 4
+
+Auf dem Galaxy A71 wurde das signierte Update von 1.0.0 Build 2 über Build 3 auf Build 4 installiert. Das vorhandene Profil und die Tankdaten blieben erhalten. Im Stand öffnete das Vollbild in Build 3 bei bereits verfügbarem GPS-Punkt zunächst die Mitte des Kartenpakets. Build 4 öffnete die richtige Umgebung mit passender Zoomstufe ohne zusätzlichen Tastendruck.
+
+Beim Ausblenden der Leisten wuchs der sichtbare Kartenausschnitt im Cockpit von 1.377 auf 1.746 Pixel Höhe. Die Kartenfläche blieb 1.032 × 2.392 Pixel groß, die Pfeilmitte lag weiterhin bei (516, 826) im Kartenlayout. Im Vollbild blieb die Kartenfläche 1.080 × 3.163 Pixel groß. Die Änderung der oberen Leiste um 142 Pixel wurde durch die Lage des Pfeils ausgeglichen. In Cockpit, Vollbild und Navi ließ sich die 0°-Taste nach dem Verschieben der Karte verwenden.
+
+146 lokale Tests mit den Offline-Testdaten bestanden ohne Auslassungen. Abgedeckt sind unter anderem der erste GPS-Punkt vor dem Einblenden der Karte, Doppeltipp, Berührung während der Nachführung, GPS-Ausreißer, Kurvenfahrten sowie nachgebildete OBD- und VW-Antworten. Die separaten Java-Tests für Fahrterkennung, Sensorverlauf, OBD und Belege bestanden ebenfalls.
+
+Der Bluetooth-Adapter war beim Gerätetest nicht erreichbar. Für die Prüfung am Fahrzeug bleiben der Vergleich der Tank- und Ölwerte mit dem Kombiinstrument und die automatische Ausrichtung bei gerader Fahrt offen. Die VW-Option ist bei der Installation standardmäßig ausgeschaltet.
+
+## Spurfalke 1.0.0
 
 ## Routenberechnung
 

@@ -47,7 +47,7 @@ final class MountCompass implements SensorEventListener {
                 Toast.makeText(c,"Bitte erst nach Fahrtende kalibrieren",Toast.LENGTH_SHORT).show();
                 return;
             }
-            p.edit().remove("mountZero").remove("mountOffset").remove("mountX").remove("mountY").remove("mountZ").putBoolean("mount",true).apply();
+            prepareAlignment(p.edit()).apply();
             dismiss.run();
             Toast.makeText(c,"Bereit für die nächste gerade Fahrt",Toast.LENGTH_LONG).show();
         });
@@ -55,6 +55,25 @@ final class MountCompass implements SensorEventListener {
             p.edit().putBoolean("mount",false).apply();
             dismiss.run();
         });
+    }
+
+    private static SharedPreferences.Editor prepareAlignment(SharedPreferences.Editor edit){
+        return edit.remove("mountZero").remove("mountOffset").remove("mountX")
+                .remove("mountY").remove("mountZ").putBoolean("mount",true);
+    }
+
+    void center(Context context){
+        boolean learn=vector!=null && !NavTools.locked(context);
+        SharedPreferences.Editor edit=prefs.edit().putBoolean("northUp",false);
+        // Until a straight stretch is confirmed, use the GPS course alone.
+        if(learn){
+            stop();
+            prepareAlignment(edit);
+        }
+        edit.apply();
+        if(learn)start();
+        Toast.makeText(context,learn?"Fahrtrichtung oben · Kompassabgleich nach 4 s geradeaus ab 15 km/h":
+                vector==null?"Fahrtrichtung oben · nur GPS":"Fahrtrichtung oben · Kalibrierung nur im Stand",Toast.LENGTH_LONG).show();
     }
 
     void start(){
@@ -92,7 +111,8 @@ final class MountCompass implements SensorEventListener {
         boolean accept(TripEngine.Fix f,double gps,float[] r){
             if(!f.valid() || f.kmh<15 || f.accuracy>12 || !Double.isFinite(gps)){reset();return false;}
             if(prev!=null && f.mono<=prev.mono)return false;
-            if(origin==null || f.mono-prev.mono>2000 || !MapMode.reachable(prev,f) ||
+            if(origin==null || f.mono-origin.mono>TripEngine.MAX_GAP_MS ||
+                    f.mono-prev.mono>2000 || !MapMode.reachable(prev,f) ||
                     Math.abs(MapMode.delta(start,gps))>5 || !(Math.abs(MapMode.delta(0,azimuth(r,reference)))<6)){
                 origin=f;start=gps;reference=forward(r,0);
             }
@@ -132,37 +152,44 @@ final class MountCompass implements SensorEventListener {
             declination=new GeomagneticField((float)f.lat,(float)f.lon,0,System.currentTimeMillis()).getDeclination();
             fieldAt=now;
         }
-        if(axis==null){
+        if(axis==null || Double.isNaN(offset)){
+            if(tunnel)return;
             if(f.mono==lastFix)return;
             lastFix=f.mono;
             if(!learning.accept(f,gps,matrix))return;
+            if(axis!=null){
+                offset=StandstillZero.align(f,now,azimuth(matrix,axis)+declination);
+                if(Double.isFinite(offset))prefs.edit().putFloat("mountOffset",(float)offset).apply();
+                return;
+            }
             axis=forward(matrix,gps-declination);
             prefs.edit().putFloat("mountX",axis[0]).putFloat("mountY",axis[1]).putFloat("mountZ",axis[2]).apply();
             return;
         }
         double raw=azimuth(matrix,axis)+declination;
-        if(Double.isNaN(offset)){
-            if(tunnel)return;
-            offset=StandstillZero.align(f,now,raw);
-            if(Double.isFinite(offset))prefs.edit().putFloat("mountOffset",(float)offset).apply();
-            return;
-        }
         raw+=offset;
-        if(!Double.isFinite(raw) || f.kmh<2){
+        if(!Double.isFinite(raw) || f.kmh<5){
+            boolean changed=Double.isFinite(course);
             course=Double.NaN;turn.reset();
             lastFix=f.mono;
+            learning.reset();
+            if(changed)redraw.run();
             return;
         }
-        if(!tunnel && lastFix!=f.mono && f.kmh>=12 && f.accuracy<=15){
+        if(!tunnel && lastFix!=f.mono){
             lastFix=f.mono;
-            double error=MapMode.delta(raw+bias,gps);
-            if(Math.abs(error)<25)bias=Math.max(-20,Math.min(20,bias+error*.12));
+            // In curves the gyro leads the GPS. Learning the difference there
+            // would introduce a permanent yaw error on the next straight.
+            if(learning.accept(f,gps,matrix))bias=straightBias(raw,bias,gps);
         }
         double next=tunnel?assisted(gps,raw+bias):turn.update(course,raw+bias,gps,now);
         lastEvent=now;
         if(!Double.isFinite(course) || Math.abs(MapMode.delta(course,next))>.25){
             course=next;redraw.run();
         }
+    }
+    static double straightBias(double raw,double bias,double gps){
+        return MapMode.delta(0,bias+MapMode.delta(raw+bias,gps)*.65);
     }
     // A continuous gyro turn can lead 1 Hz GPS, especially after a rejected fix.
     // Only bridge short disagreements and require consecutive, plausible samples.

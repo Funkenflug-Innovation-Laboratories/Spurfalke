@@ -3,6 +3,20 @@ import android.bluetooth.*;import android.content.*;import android.os.*;import j
 /** Bluetooth Classic SPP; only paired adapters and fixed read-only commands. */
 final class ObdClient implements AutoCloseable {
     volatile boolean recordExtra;
+    private volatile VwCluster cluster;
+    private long clusterRetry;
+    void configureCluster(Store store){
+        if(!"CAR".equals(BuildConfig.EDITION) || !mac.equals(store.obdMac()) ||
+                !"1".equals(store.get(Cockpit97.key(store,"vwCluster"),"0"))){
+            cluster=null;
+            return;
+        }
+        long vehicle=store.activeVehicle();
+        double capacity=Comfort.number(store.get(Cockpit97.key(store,"tank"),"0"));
+        if(!(capacity>0 && capacity<=2000))capacity=0;
+        VwCluster old=cluster;
+        if(old==null || old.vehicle!=vehicle || old.capacity!=capacity)cluster=new VwCluster(vehicle,capacity);
+    }
     static volatile long exploreUntil,scanUntil,scannedAt;
     static volatile String diagnostic="";
     static volatile String status="OBD aus"; static volatile Snapshot latest; static volatile Set<Integer> supported=null; static volatile Set<Integer> requested=Collections.emptySet();
@@ -12,9 +26,15 @@ final class ObdClient implements AutoCloseable {
         final Map<Integer,Double> values;
         final Map<Integer,Long> times;
         final Map<Integer,String> raw;
+        private final VwCluster.Reading vwTank,vwOil;
         Snapshot(Map<Integer,Double> v,Map<Integer,Long> t){this(v,t,"");}
         Snapshot(Map<Integer,Double> v,Map<Integer,Long> t,String mac){this(v,t,mac,Collections.emptyMap());}
         Snapshot(Map<Integer,Double> v,Map<Integer,Long> t,String mac,Map<Integer,String> hex){
+            this(v,t,mac,hex,null);
+        }
+        Snapshot(Map<Integer,Double> v,Map<Integer,Long> t,String mac,Map<Integer,String> hex,VwCluster cluster){
+            vwTank=cluster==null?null:cluster.tank;
+            vwOil=cluster==null?null:cluster.oil;
             adapter=mac;
             time=SystemClock.elapsedRealtime();
             values=Collections.unmodifiableMap(new HashMap<>(v));
@@ -52,10 +72,18 @@ final class ObdClient implements AutoCloseable {
             return age>=0 && age<=15000;
         }
         double get(int p){return fresh(p)?values.getOrDefault(p,Double.NaN):Double.NaN;}
+        VwCluster.Reading alternative(int p){
+            VwCluster.Reading r=p==0x2F?vwTank:p==0x5C?vwOil:null;
+            return r!=null && r.fresh(SystemClock.elapsedRealtime()) && !Double.isFinite(get(p))?r:null;
+        }
+        double display(int p){
+            VwCluster.Reading r=alternative(p);
+            return r==null?get(p):r.value;
+        }
     }
     static String tankLabel(Snapshot data){
-        double value=data==null?Double.NaN:data.get(0x2F);
-        if(Double.isFinite(value))return Garage.fmt("%.0f %%",value);
+        double value=data==null?Double.NaN:data.display(0x2F);
+        if(Double.isFinite(value))return Garage.fmt("%.0f %%",value)+(data.alternative(0x2F)==null?"":" · VW");
         return data==null?"OBD offline":"Kein Messwert";
     }
     static boolean priority(int pid){return pid==0x2F || pid==0x5C || pid==0x5E;}
@@ -64,7 +92,41 @@ final class ObdClient implements AutoCloseable {
         if(reported==null)return ObdCodec.find(pid)!=null;
         return reported.contains(pid) || priority(pid) && !probed;
     }
-    private final Set<Integer> timedOut=new HashSet<>();
+    private final Map<Integer,Long> timedOut=new HashMap<>();
+    static final class Readings {
+        final Map<Integer,Double> values=new HashMap<>();
+        final Map<Integer,Long> times=new HashMap<>();
+        final Map<Integer,String> raw=new HashMap<>();
+        final Map<Integer,Long> retryAfter=new HashMap<>();
+        private final Map<Integer,Integer> misses=new HashMap<>();
+
+        boolean accept(int p,String response,long now){
+            List<String> hex=ObdCodec.payloads(response,p);
+            double v=ObdCodec.decodePayloads(hex,p);
+            boolean slow=p==0x2F || p==0x5C;
+            if(Double.isFinite(v) || !hex.isEmpty() && !slow){
+                if(Double.isFinite(v))values.put(p,v);else values.remove(p);
+                raw.put(p,String.join(" / ",hex));
+                times.put(p,now);
+                misses.remove(p);
+                retryAfter.remove(p);
+                return true;
+            }
+            if(slow){
+                int count=misses.getOrDefault(p,0)+1;
+                misses.put(p,count);
+                retryAfter.put(p,now+(count<=2?2500:30000));
+                // Keep the original timestamp. A missed poll never makes an old value fresh.
+                if(hasRecent(p,now))return false;
+            }else if(priority(p))retryAfter.put(p,now+30000);
+            values.remove(p);times.remove(p);raw.remove(p);
+            return false;
+        }
+        boolean hasRecent(int p,long now){
+            Long at=times.get(p);
+            return at!=null && now>=at && now-at<=15000 && values.containsKey(p);
+        }
+    }
     private final Context ctx;private final String mac;private volatile boolean closed;private volatile BluetoothSocket socket;private final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor();private final Thread thread;
     private final java.util.function.BiConsumer<Long,Double> speedListener;
     ObdClient(Context c,String m,java.util.function.BiConsumer<Long,Double> listener){speedListener=listener;ctx=c.getApplicationContext();mac=m;thread=new Thread(this::run,"OBD-SPP");thread.start();}
@@ -100,10 +162,10 @@ final class ObdClient implements AutoCloseable {
             }
             detected.removeIf(p->!ObdCodec.dataPid(p));
             supported=detected.isEmpty()?null:Collections.unmodifiableSet(detected);
-            Map<Integer,Double> values=new HashMap<>();
-            Map<Integer,Long> times=new HashMap<>();
-            Map<Integer,String> raw=new HashMap<>();
-            Map<Integer,Long> retryAfter=new HashMap<>();
+            Readings readings=new Readings();
+            Map<Integer,Double> values=readings.values;
+            Map<Integer,Long> times=readings.times;
+            VwCluster current=null;
             int noData=0, cursor=0, vinAttempts=0;
             while(!closed&&powered()){
             int request=VehicleIdentity.request;
@@ -129,7 +191,7 @@ final class ObdClient implements AutoCloseable {
             }
             Set<Integer> poll=new LinkedHashSet<>(Arrays.asList(0x0D,0x0C,0x05,0x42,0x2F,0x5C,0x5E,0x04,0x0F,0x11));
             if(supported!=null && supported.contains(0xA6))poll.add(0xA6);
-            if(supported!=null && !values.containsKey(0x5E)){
+            if(supported!=null && !readings.hasRecent(0x5E,SystemClock.elapsedRealtime())){
                 if(supported.contains(0x51) && nowDue(times.get(0x51),10000))poll.add(0x51);
                 if(supported.contains(0x9D))poll.add(0x9D);
                 else if(supported.contains(0x10) && (supported.contains(0x24) || supported.contains(0x34))){
@@ -139,38 +201,43 @@ final class ObdClient implements AutoCloseable {
             }
             poll.addAll(requested);
             if(recordExtra || SystemClock.elapsedRealtime()<exploreUntil)cursor=LiveData.extend(poll,supported,cursor);
+            if(current!=cluster){
+                current=cluster;
+                if(current!=null)current.reconnect();
+            }
             boolean got=false;
             for(int p:poll){
                 if(closed||!powered())break;
                 long now=SystemClock.elapsedRealtime();
-                boolean coolingDown=now<retryAfter.getOrDefault(p,0L);
-                if(!pollPid(p,supported,coolingDown) || coolingDown || timedOut.contains(p))continue;
+                boolean coolingDown=now<readings.retryAfter.getOrDefault(p,0L);
+                if(!pollPid(p,supported,coolingDown) || coolingDown || now<timedOut.getOrDefault(p,0L))continue;
                 // If a non-essential request hangs, omit it when reconnecting.
                 boolean optional=priority(p) || ObdCodec.find(p)==null;
-                if(optional)timedOut.add(p);
+                if(optional)timedOut.put(p,priority(p)?now+120000:Long.MAX_VALUE);
                 String response=exchange(s,in,out,String.format(Locale.US,"01%02X",p),6000);
                 if(closed)break;
                 timedOut.remove(p);
-                List<String> hex=ObdCodec.payloads(response,p);
-                double v=ObdCodec.decode(response,p);
-                if(Double.isFinite(v) || !hex.isEmpty()){
+                boolean received=readings.accept(p,response,SystemClock.elapsedRealtime());
+                latest=new Snapshot(values,times,mac,readings.raw,current==cluster?current:null);
+                if(received){
+                    double v=values.getOrDefault(p,Double.NaN);
                     if(Double.isFinite(v) && supported!=null && !supported.contains(p)){
                         Set<Integer> corrected=new HashSet<>(supported);
                         corrected.add(p);
                         supported=Collections.unmodifiableSet(corrected);
                     }
-                    if(Double.isFinite(v))values.put(p,v);else values.remove(p);
-                    raw.put(p,String.join(" / ",hex));
-                    times.put(p,SystemClock.elapsedRealtime());
                     got=true;failures=0;
-                    latest=new Snapshot(values,times,mac,raw);
                     status="OBD verbunden";
                     if(p==0x0D && Double.isFinite(v))speedListener.accept(times.get(p),v);
-                }else{
-                    if(priority(p))retryAfter.put(p,now+30000);
-                    values.remove(p);times.remove(p);raw.remove(p);
-                    latest=new Snapshot(values,times,mac,raw);
                 }
+            }
+            long at=SystemClock.elapsedRealtime();
+            if(!closed && got && current!=null && current==cluster && at>=clusterRetry){
+                clusterRetry=at+120000;
+                current.poll(cmd->exchange(s,in,out,cmd,3000),at,
+                        !readings.hasRecent(0x2F,at),!readings.hasRecent(0x5C,at));
+                clusterRetry=0;
+                if(!closed && current==cluster)latest=new Snapshot(values,times,mac,readings.raw,current);
             }
             if(!got){status="OBD: keine ECU-Daten";if(++noData>=2)break;}else noData=0;Thread.sleep(150);}}catch(SecurityException denied){if (!closed) status = "OBD: Bluetooth-Berechtigung fehlt"; break;}catch(Exception e){if(!closed)status=failure;}finally{quietClose(socket);socket=null;if(!closed){VehicleIdentity.pending=null;VehicleIdentity.status="";latest=null;supported=null;}}if(!closed)try{int delay=retrySeconds(failures++);status+=" · Neuer Versuch in "+delay+" s";Thread.sleep(delay*1000L);}catch(InterruptedException ignored){}}}
     private static boolean nowDue(Long last,long delay){

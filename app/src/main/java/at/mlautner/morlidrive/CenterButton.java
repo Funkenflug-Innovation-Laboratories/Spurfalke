@@ -5,16 +5,49 @@ import android.graphics.Paint;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.Button;
 
 /** Recenter control shared by the cockpit, fullscreen map and offline navigator. */
 final class CenterButton extends ImageButton {
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+    Button compass;
+
+    static CenterButton attach(FrameLayout parent, Runnable action, MapScene scene) {
+        CenterButton b=attach(parent,action);
+        DriveUi ui=new DriveUi(parent.getContext());
+        b.compass=ui.button("0°",DriveUi.BLUE,false,()->{
+            action.run();
+            scene.centerHeading();
+        });
+        Button zero=b.compass;
+        zero.setTag("compass-center");
+        zero.setContentDescription("Kompass zentrieren · Fahrtrichtung oben");
+        zero.setTooltipText("Kompass auf geradeaus ausrichten");
+        zero.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x4476d5ff),ui.panel(0xf4122139,27,DriveUi.BORDER),null));
+        zero.setCompoundDrawablesWithIntrinsicBounds(0,R.drawable.ic_nav,0,0);
+        zero.setTextColor(0xff76d5ff);
+        zero.setIncludeFontPadding(false);
+        zero.setElevation(ui.dp(6));
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(ui.dp(54),ui.dp(54),Gravity.BOTTOM|Gravity.END);
+        lp.setMarginEnd(ui.dp(72));
+        lp.bottomMargin=ui.dp(20);
+        parent.addView(zero,lp);
+        return b;
+    }
+
+    void hidePair(){
+        setVisibility(GONE);
+        if(compass!=null)compass.setVisibility(GONE);
+    }
+
     static CenterButton attach(FrameLayout parent, Runnable action) {
         CenterButton b = new CenterButton(parent);
         float dp = parent.getResources().getDisplayMetrics().density;
         int side = Math.round(54 * dp);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(side, side, Gravity.BOTTOM | Gravity.END);
-        lp.setMargins(0, 0, Math.round(10 * dp), Math.round(12 * dp));
+        lp.setMarginEnd(Math.round(10 * dp));
+        lp.bottomMargin=Math.round(20 * dp);
         b.setOnClickListener(v -> action.run());
         b.setOnLongClickListener(v->{
             android.content.SharedPreferences prefs=MapScene.settings(v.getContext());
@@ -31,7 +64,6 @@ final class CenterButton extends ImageButton {
         super(parent.getContext());
         setBackground(null);
         setElevation(6 * getResources().getDisplayMetrics().density);
-        setContentDescription("Auf meine GPS-Position zentrieren");
         setContentDescription("GPS zentrieren · lang drücken für Kartenausrichtung");
         setTag("gps-center");
         setScaleType(ScaleType.CENTER);

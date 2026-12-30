@@ -481,7 +481,7 @@ final class VehicleDashboard {
         if(all)ObdClient.exploreUntil=now+2500;
         ObdClient.Snapshot data=ObdClient.latest;
         if(all && displayed==null && data!=null && !unreported.equals(data.values.keySet())){rebuild();return;}
-        estimated=data==null || !Double.isFinite(data.get(47));
+        estimated=data==null || !Double.isFinite(data.display(47));
         calculatedFlow=data!=null && data.estimatedFlow();
         fallback=estimated?tank.estimate():Double.NaN;
         manual=estimated && !Double.isFinite(fallback) && Double.isFinite(tank.manualPercent);
@@ -489,7 +489,7 @@ final class VehicleDashboard {
         int received=0;
         for(Meter m:meters){
             double v=value(m.t.id);
-            if(m.t.id>0 && data!=null && Double.isFinite(data.get(m.t.id)))received++;
+            if(m.t.id>0 && data!=null && Double.isFinite(data.display(m.t.id)))received++;
             m.refresh(now/1000,v);
         }
         boolean connected="OBD verbunden".equals(ObdClient.status);
@@ -579,6 +579,9 @@ final class VehicleDashboard {
             reading=(approx && Double.isFinite(v)?"≈ ":"")+format(v);
             range=Double.isFinite(series.min())?"Min "+format(series.min())+"   Max "+format(series.max()):"";
             if(t.id==47 && manual)range="Manuell eingetragen";
+            ObdClient.Snapshot data=ObdClient.latest;
+            VwCluster.Reading cluster=data==null?null:data.alternative(t.id);
+            if(cluster!=null)range=cluster.label;
             if(!Double.isFinite(v) && (t.id==47 || t.id==92 || t.id==94 || t.id==PER_MINUTE)){
                 range=t.id==47?"Antippen zum Einstellen":ObdClient.latest==null?"Warte auf OBD":"Kein OBD-Wert";
             }
@@ -665,7 +668,7 @@ final class VehicleDashboard {
             if (snapshot == null) {
                 return Double.NaN;
             }
-            return snapshot.get(i);
+            return snapshot.display(i);
         }
         if (fix == null || android.os.SystemClock.elapsedRealtime() - fix.mono > TripEngine.START_MS) {
             return Double.NaN;

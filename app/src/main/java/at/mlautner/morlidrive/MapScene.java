@@ -70,7 +70,6 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private void plot(RouteMotion m,boolean follow,String status){
         override=status==null?m.heading:compass.heading(m.heading);
         LatLong point=new LatLong(m.fix.lat,m.fix.lon);
-        locate(follow,point);
         move(m.fix,follow,point);
         if(status!=null){
             LocalRoute r=RouteOverlay.active.route;
@@ -101,7 +100,21 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         });
         pan.start();
     }
-    private boolean touching;
+    private boolean touching,catchUp;
+    private void pauseFollow(){
+        catchUp=tracking && pan!=null && pan.isRunning();
+        stopPan();
+        stopSpin();
+    }
+
+    private void finishGesture(){
+        touching=false;
+        if(tracking && !selecting){
+            orient(true);
+            if(catchUp && vehicle!=null)panTo(map.getModel().mapViewPosition.getCenter(),vehicle);
+        }
+        catchUp=false;
+    }
     private boolean spinning;
     private long spinFrame;
     private int turnMillis;
@@ -153,6 +166,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     // A follow-mode pinch has exactly one pivot: the accepted camera center.
     // Keep Mapsforge from dragging it to the fingers and snapping it back later.
     private boolean beganFollowing,pinching;
+    private final GestureDetector taps;
     private Runnable resumeFollow;
     private LatLong pinchCenter;
     private double initialSpan;
@@ -178,8 +192,11 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         if(action==MotionEvent.ACTION_DOWN){
             beganFollowing=tracking && !selecting;
             pinchCenter=pos.getCenter();
+            map.getTouchGestureHandler().setDoubleTapEnabled(!beganFollowing);
         }
+        if(beganFollowing)taps.onTouchEvent(event);
         if(!pinching && beganFollowing && !selecting && action==MotionEvent.ACTION_POINTER_DOWN && event.getPointerCount()==2){
+            pinching=true;
             MotionEvent cancel=MotionEvent.obtain(event);
             cancel.setAction(MotionEvent.ACTION_CANCEL);
             super.dispatchTouchEvent(cancel);
@@ -187,7 +204,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             if(returnToGps!=null)removeCallbacks(returnToGps);
             if(!tracking && resumeFollow!=null)resumeFollow.run();
             manualZoom();stopSpin();
-            touching=pinching=true;
+            touching=true;
             initialSpan=Math.max(1,span(event));
             initialLevel=pos.getZoomLevel();
             pinchZoom=initialLevel;
@@ -205,17 +222,19 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             pos.setPivot(null);
             pos.setMapPosition(new org.mapsforge.core.model.MapPosition(pinchCenter,(double)Math.round(pinchZoom),map.getMapRotation()),false);
             map.getLayerManager().redrawLayers();
-            orient(tracking);
+            finishGesture();
         }
         return true;
     }
-    void manualZoom(){stopPan();manualUntil=android.os.SystemClock.elapsedRealtime()+30000;}
+    void manualZoom(){manualUntil=android.os.SystemClock.elapsedRealtime()+30000;}
     void gesture(MotionEvent event,boolean follow,Runnable center){
         int action=event.getActionMasked();
+        if(pinching && action==MotionEvent.ACTION_CANCEL)return;
         if(returnToGps!=null)removeCallbacks(returnToGps);
-        if(action==MotionEvent.ACTION_DOWN){stopPan();stopSpin();}
+        if(action==MotionEvent.ACTION_DOWN)pauseFollow();
         if(event.getPointerCount()>1)manualZoom();
         touching=action!=MotionEvent.ACTION_UP && action!=MotionEvent.ACTION_CANCEL;
+        if(!touching)finishGesture();
         if(!touching && !follow && !selecting && NavTools.prefs(getContext()).getBoolean("center",true)){
             returnToGps=()->{
                 if(!tracking && !selecting && isShown() && hasWindowFocus() &&
@@ -245,10 +264,12 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         return next;
     }
     void move(TripEngine.Fix fix,boolean follow,LatLong here){
-        if(lastMono==fix.mono)return;
+        if(lastMono==fix.mono){
+            if(tracking!=(follow && !selecting))orient(follow);
+            return;
+        }
         long now=android.os.SystemClock.elapsedRealtime();
         boolean first=lastMono<0;
-        lastMono=fix.mono;
         SharedPreferences options=NavTools.prefs(getContext());
         RouteOverlay.Trip trip=RouteOverlay.active;
         LocalRoute route=preview!=null?preview:trip==null?null:trip.route;
@@ -256,7 +277,23 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         if(!selecting)ribbon.render(route,g,fix,null);
         double heading=Double.isFinite(override)?override:DriveService.heading;
         LatLong projected=Route99.snap(route,g,fix,heading);
-        if(projected!=null && follow && !selecting && !touching){here=projected;vehicle=here;}
+        boolean snapped=projected!=null && follow && !selecting;
+        if(snapped)here=projected;
+        // The arrow, camera and both recenter buttons share the same accepted
+        // position. A rejected spike must not reappear after a gesture.
+        if(!Double.isFinite(override)){
+            TripEngine.Fix target=snapped?new TripEngine.Fix(fix.mono,fix.wall,
+                    here.latitude,here.longitude,fix.kmh,fix.accuracy):fix;
+            if(!camera.accept(target,heading)){
+                if(tracking!=(follow && !selecting))orient(follow);
+                return;
+            }
+        }else camera.clear();
+        lastMono=fix.mono;
+        vehicle=here;
+        orient(follow);
+        if(!tracking)invalidate();
+        if(touching && tracking)catchUp=true;
         if(follow && !touching && !selecting && renderer instanceof AheadTiles && isShown())
             ((AheadTiles)renderer).ahead(map,here,heading,fix.kmh,now);
         if(buildings!=null){
@@ -273,13 +310,10 @@ final class MapScene extends FrameLayout implements SensorEventListener {
                 }));
             }else street.setVisibility(GONE);
         }
-        if(!follow || touching || selecting || !isAttachedToWindow())return;
-        // Filter the actual camera target, including the optional projection on the route.
-        if(!Double.isFinite(override)){
-            TripEngine.Fix target=projected==null?fix:new TripEngine.Fix(fix.mono,fix.wall,
-                    here.latitude,here.longitude,fix.kmh,fix.accuracy);
-            if(!camera.accept(target,heading))return;
-        }else camera.clear();
+        // Fullscreen receives its first fix before attachment. Apply it now,
+        // otherwise stationary updates are filtered and the arrow stays over
+        // the centre of the entire offline region until the vehicle moves.
+        if(!follow || touching || selecting || !first && !isAttachedToWindow())return;
         LatLong from=map.getModel().mapViewPosition.getCenter();
         int turn=g!=null && g.gap<=65?g.meters:-1;
         if(now>=manualUntil && !map.getModel().mapViewPosition.animationInProgress() && options.getBoolean("zoom",true) && (first || now-zoomAt>=3500)){
@@ -388,6 +422,15 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     MapScene(MapView vector) {
         super(vector.getContext());
         map=vector;
+        // Mapsforge normally zooms into the tapped street. When following,
+        // use the same fixed centre as pinch and the +/- buttons instead.
+        taps=new GestureDetector(getContext(),new GestureDetector.SimpleOnGestureListener(){
+            @Override public boolean onDoubleTapEvent(MotionEvent event){
+                if(event.getActionMasked()==MotionEvent.ACTION_UP && tracking && !pinching)
+                    zoomBy(1);
+                return true;
+            }
+        });
         dark=initialNight(getContext());
         prefs=settings(getContext());
         compass=new MountCompass(getContext(),()->{
@@ -488,7 +531,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         stopPan();
         stopSpin();
         if(returnToGps!=null)removeCallbacks(returnToGps);
-        touching=false;
+        touching=pinching=beganFollowing=catchUp=false;
         getViewTreeObserver().removeOnPreDrawListener(placeArrow);
         prefs.unregisterOnSharedPreferenceChangeListener(changed);
         stopSensor();
@@ -541,16 +584,23 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private final float[] pixel=new float[2];
     private final ViewTreeObserver.OnPreDrawListener placeArrow=this::projectArrow;
 
-    void locate(boolean follow,LatLong here){
-        if(!here.equals(vehicle)){
-            vehicle=here;
-            if(!follow)invalidate();
-        }
-        orient(follow);
+    boolean hasEstimate(){return Double.isFinite(override) && vehicle!=null;}
+
+    void recenter(){
+        if(returnToGps!=null)removeCallbacks(returnToGps);
+        stopPan();
+        map.getModel().mapViewPosition.setPivot(null);
+        if(vehicle!=null)map.setCenter(vehicle);
+    }
+
+    void centerHeading(){
+        compass.center(getContext());
+        stopSpin();
+        hasBearing=false;
+        orient(true);
     }
 
     void orient(boolean follow) {
-        if(!follow || !tracking || selecting)camera.clear();
         tracking=follow && !selecting;
         if(!tracking)stopPan();
         double bearing=Double.isFinite(override)?override:compass.heading(DriveService.heading);
@@ -608,10 +658,10 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         upperBar=top;lowerBars=bottom;
         requestLayout();
     }
-    private static int freed(View bar){
-        if(bar==null || bar.getVisibility()!=GONE || bar.getParent()==null)return 0;
+    private static int barHeight(View bar,boolean hidden){
+        if(bar==null || (bar.getVisibility()==GONE)!=hidden || bar.getParent()==null)return 0;
         // A GONE view retains the actual extent of its last visible layout.
-        int h=bar.getHeight();
+        int h=hidden?bar.getHeight():bar.getMeasuredHeight();
         if(bar.getLayoutParams() instanceof ViewGroup.MarginLayoutParams){
             ViewGroup.MarginLayoutParams p=(ViewGroup.MarginLayoutParams)bar.getLayoutParams();
             h+=p.topMargin+p.bottomMargin;
@@ -623,17 +673,27 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         if(visible<=0)return height/2;
         return above+(ahead?Math.round(visible*.60f):visible/2);
     }
-    private int anchor(int height){
+    private int below(boolean hidden){
         int below=0;
-        for(View v:lowerBars)below+=freed(v);
-        return centerY(height,freed(upperBar),below,tilted && !prefs.getBoolean("northUp",false));
+        for(View v:lowerBars)below+=barHeight(v,hidden);
+        return below;
+    }
+    private int anchor(int height){
+        return centerY(height,barHeight(upperBar,true),below(true),tilted && !prefs.getBoolean("northUp",false));
+    }
+    static int surfaceHeight(int height,int cy,int top,int bottom,boolean tilted){
+        // Size the tile buffer for the fully expanded viewport even with bars
+        // visible. A fade must not recreate the buffer or change perspective.
+        int full=height+top+bottom;
+        int reach=2*Math.max(cy+top,height-cy+bottom);
+        return Math.max(reach,tilted?Math.round(full*1.37f):full);
     }
     @Override protected void onMeasure(int widthSpec,int heightSpec) {
         super.onMeasure(widthSpec,heightSpec);
-        if(street.getVisibility()==VISIBLE)street.measure(MeasureSpec.makeMeasureSpec(Math.max(1,getMeasuredWidth()-new DriveUi(getContext()).dp(80)),MeasureSpec.AT_MOST),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
+        if(street.getVisibility()==VISIBLE)street.measure(MeasureSpec.makeMeasureSpec(Math.max(1,getMeasuredWidth()-new DriveUi(getContext()).dp(144)),MeasureSpec.AT_MOST),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
         // Expand the tile surface in both directions around the stable screen pivot.
         int height=getMeasuredHeight(),cy=anchor(height);
-        int extent=Math.max(2*Math.max(cy,height-cy),tilted?Math.round(height*1.37f):height);
+        int extent=surfaceHeight(height,cy,barHeight(upperBar,false),below(false),tilted);
         map.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(),MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(extent,MeasureSpec.EXACTLY));
     }
@@ -645,7 +705,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         map.layout(0,cy-mh/2,w,cy-mh/2+mh);
         map.setPivotX(w/2f);
         map.setPivotY(mh/2f);
-        map.setCameraDistance(Math.max(1,h)*3f*getResources().getDisplayMetrics().densityDpi/72f);
+        map.setCameraDistance(Math.max(1,h+barHeight(upperBar,false)+below(false))*3f*getResources().getDisplayMetrics().densityDpi/72f);
         map.setRotationX(tilted ? arrow.angle : 0);
         map.setScaleX(tilted ? 1.30f : 1);
         map.setScaleY(tilted ? 1.30f : 1);

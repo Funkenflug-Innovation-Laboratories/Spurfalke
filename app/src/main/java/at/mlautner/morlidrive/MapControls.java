@@ -53,7 +53,13 @@ final class MapControls {
         timer.removeCallbacks(hide);
         for(View old:views)reset(old);
         hidden=false;
-        views = controls;
+        java.util.ArrayList<View> buttons=new java.util.ArrayList<>();
+        for(View v:controls){
+            buttons.add(v);
+            if(v instanceof CenterButton && ((CenterButton)v).compass!=null)
+                buttons.add(((CenterButton)v).compass);
+        }
+        views=buttons.toArray(new View[0]);
         reveal();
     }
 

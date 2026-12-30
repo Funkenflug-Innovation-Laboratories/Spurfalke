@@ -80,10 +80,10 @@ final class Comfort {
 
     static String warmth(ObdClient.Snapshot data){
         if(data==null)return "";
-        double water=data.get(5),oil=data.get(92);
+        double water=data.get(5),oil=data.display(92);
         if(!Double.isFinite(water) && !Double.isFinite(oil))return "";
         String readings=(Double.isFinite(water)?Garage.fmt("Wasser %.0f°",water):"")
-            +(Double.isFinite(oil)?Garage.fmt("  Öl %.0f°",oil):"");
+            +(Double.isFinite(oil)?Garage.fmt("  Öl %.0f°",oil):"  Öl –");
         double t=Double.isFinite(oil)?oil:water;
         return readings.trim()+(water>=110 || oil>=130?" · heiß":t<50?" · kalt":t<80?" · wärmt":"");
     }
@@ -116,6 +116,9 @@ final class Comfort {
         CheckBox idle=option(ui,comfort,"Standby nach 90 Sekunden im Stand",p.getBoolean("idleShade",true));
         ui.add(comfort,ui.text("Nach Motorstopp oder Trennung vom Ladekabel wird das Cockpit schwarz. Antippen, Motorstart, Bewegung oder Ladestart blenden es wieder ein. Die Android-Sperre bleibt aktiv.",14,DriveUi.MUTED));
         ui.add(box,ui.title("Füllstand",18,DriveUi.GREEN));
+        CheckBox cluster="CAR".equals(BuildConfig.EDITION)?option(ui,box,
+                "VW-Kombiinstrument für Tank und Öl lesen","1".equals(db.get(key(db,"vwCluster"),"0"))):null;
+        if(cluster!=null)ui.add(box,ui.text("Nur für passende VW-Profile. Bei fehlenden Standardwerten fragt die App das Kombiinstrument ab. Für Tankprozent ist das Tankvolumen nötig. Unterstützung je nach Fahrzeug und Adapter.",13,DriveUi.MUTED));
         ui.add(box,ui.text((Edition.OBD?"Ein OBD-Wert hat Vorrang. ":"")+"Ohne Tankgröße und Durchschnitt bleibt deine Angabe als „manuell“ sichtbar. Mit beiden Werten schätzt die App den Rest anhand der gefahrenen Strecke.",14,DriveUi.MUTED));
         EditText start=ui.field(box,"Aktueller Füllstand in %","Leer lässt Startwert unverändert","",8194);
         LinearLayout presets=ui.row();
@@ -126,6 +129,8 @@ final class Comfort {
         ui.add(box,presets);
         Cockpit97 gauge=new Cockpit97(db);
         double km=gauge.distanceFromStart();
+        if(Double.isFinite(gauge.manualPercent) && km>0 && gauge.tank>0 && !(gauge.consumption>0))
+            ui.add(box,ui.text("Für den Resttank fehlt der Durchschnittsverbrauch. Unten l/100 km eintragen und den Füllstand leer lassen, um die bisherige Strecke mitzuzählen.",14,DriveUi.AMBER));
         if(km>=0 && Double.isFinite(km))ui.add(box,ui.text(Garage.fmt("Seit dem Startwert · %.1f km",km),14,DriveUi.BLUE));
         EditText since=ui.field(box,"Tageszähler seit Volltanken in km","Optional · bei nachgetragenem Volltanken","",8194);
         ui.add(box,ui.text("Mit Tageszähler startet die Schätzung bei einem vollen Tank und zieht die schon gefahrene Strecke ab. Der GPS-Zähler bleibt unverändert.",13,DriveUi.MUTED));
@@ -148,6 +153,7 @@ final class Comfort {
             if(!t.isEmpty() && !(number(t)>0 && number(t)<=2000)){tank.setError("Tankgröße prüfen");return;}
             if(!r.isEmpty() && !(number(r)>0 && number(r)<=200)){rate.setError("Verbrauch prüfen");return;}
             if(!s.isEmpty() && !(number(s)>=0 && number(s)<=100)){start.setError("0 bis 100 % angeben");return;}
+            if(cluster!=null)db.set(key(db,"vwCluster"),cluster.isChecked()?"1":"0");
             db.set(key(db,"tank"),t);db.set(key(db,"consumption"),r);
             if(clear.isChecked())db.set(key(db,"startPercent"),"");
             else if(!s.isEmpty()){

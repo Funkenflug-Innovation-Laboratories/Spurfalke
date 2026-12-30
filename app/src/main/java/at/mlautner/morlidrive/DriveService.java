@@ -36,7 +36,10 @@ public final class DriveService extends android.app.Service implements android.l
             Navigator.tick(DriveService.this,latest);
             SpeedLimits.request(DriveService.this,latest,now);
             long vehicle=store.activeVehicle();
-            if(obd!=null)obd.recordExtra="1".equals(store.get("record_extra","1"));
+            if(obd!=null){
+                obd.recordExtra="1".equals(store.get("record_extra","1"));
+                obd.configureCluster(store);
+            }
             ObdClient.Snapshot data=ObdClient.latest;
             if(data!=null && !data.adapter.equals(store.obdMac()))data=null;
             if(Edition.OBD)history.collect(vehicle,now,data,latest,tripMeters);

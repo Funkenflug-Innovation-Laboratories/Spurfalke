@@ -95,21 +95,34 @@ final class MapMode {
 
     // Only the camera uses this filter. The logbook receives the original fixes.
     static final class Camera {
-        private TripEngine.Fix last;
+        private TripEngine.Fix last,parkedCandidate;
         private int backwards;
         private long lastSeen=-1;
         private final StepCheck steps=new StepCheck();
-        void clear(){last=null;backwards=0;lastSeen=-1;steps.suspect=null;}
+        void clear(){last=parkedCandidate=null;backwards=0;lastSeen=-1;steps.suspect=null;}
         boolean accept(TripEngine.Fix fix,double heading){
             if(!fix.valid() || fix.mono<=lastSeen)return false;
             boolean continuous=last!=null && fix.mono-lastSeen<=TripEngine.MAX_GAP_MS;
             lastSeen=fix.mono;
+            TripEngine.Fix candidate=parkedCandidate;
+            parkedCandidate=null;
             if(continuous){
                 if(!steps.accept(last,fix))return false;
                 double meters=TripEngine.meters(last,fix);
                 double noise=Math.max(3,Math.min(14,(last.accuracy+fix.accuracy)*.65));
                 // Rejected stationary samples still prove that reception has not stopped.
-                if(fix.kmh<3 && meters<Math.max(10,noise))return false;
+                if(fix.kmh<3){
+                    // Time since the last accepted point grows while parked.
+                    // Do not let one drifting fix move the map after a long stop.
+                    if(meters<Math.max(10,noise))return false;
+                    if(last.kmh<3 && meters<=last.accuracy+fix.accuracy)return false;
+                    if(last.kmh<3 && fix.mono-last.mono>TripEngine.MAX_GAP_MS &&
+                            (candidate==null || fix.mono-candidate.mono>3500 ||
+                            TripEngine.meters(candidate,fix)>noise)){
+                        parkedCandidate=fix;
+                        return false;
+                    }
+                }
                 if(Double.isFinite(heading) && meters>.5){
                     double north=fix.lat-last.lat;
                     double east=(fix.lon-last.lon)*Math.cos(Math.toRadians(fix.lat));

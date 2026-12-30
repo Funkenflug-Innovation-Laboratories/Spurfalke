@@ -6,8 +6,8 @@ import java.util.*;
 final class Cockpit97 {
     static final int[] colors={DriveUi.BLUE,DriveUi.GREEN,DriveUi.AMBER,DriveUi.VIOLET,0xfffc8cbb,0xff82e0d9};
     static final String[] styles={"Ozean","Wald","Bernstein","Violett","Rosa","Türkis"};
-    static final String[] labels={"Fahrtstrecke","Fahrzeit","Kilometerstand","Restreichweite","Kühlmittel","Bordspannung","Drehzahl","Tankfüllstand","Momentanverbrauch","Ø Verbrauch","Warmlauf · Kühlmittel"};
-    private static final int[] fields=Edition.BIKE?new int[]{0,1,2,3,7,9}:new int[]{0,1,2,3,4,5,6,7,8,9,10};
+    static final String[] labels={"Fahrtstrecke","Fahrzeit","Kilometerstand","Restreichweite","Kühlmittel","Bordspannung","Drehzahl","Tankfüllstand","Momentanverbrauch","Ø Verbrauch","Warmlauf · Kühlmittel","Motoröltemperatur"};
+    private static final int[] fields=Edition.BIKE?new int[]{0,1,2,3,7,9}:new int[]{0,1,2,3,4,5,6,7,8,9,10,11};
     private static int position(int value,int fallback){
         for(int i=0;i<fields.length;i++)if(fields[i]==value)return i;
         return fallback;
@@ -66,10 +66,14 @@ final class Cockpit97 {
         return Math.max(0,Math.min(100,(startLitres-distance*consumption)*100/tank));
     }
     String fuel(ObdClient.Snapshot data){
-        if(data!=null && Double.isFinite(data.get(47)))return ObdClient.tankLabel(data);
+        if(data!=null && Double.isFinite(data.display(47)))return ObdClient.tankLabel(data);
         double n=estimate();
         if(Double.isFinite(n))return Garage.fmt("≈ %.0f %%",n);
-        return Double.isFinite(manualPercent)?Garage.fmt("%.0f %% manuell",manualPercent):Edition.BIKE?"Einstellen":ObdClient.tankLabel(data);
+        if(Double.isFinite(manualPercent)){
+            if(distanceFromStart()>0 && !(consumption>0) && tank>0)return Garage.fmt("Start %.0f %% · Ø fehlt",manualPercent);
+            return Garage.fmt("%.0f %% manuell",manualPercent);
+        }
+        return Edition.BIKE?"Einstellen":ObdClient.tankLabel(data);
     }
     Cockpit97(Store db){
         this.db=db;top=fields[position(idx(db,"top",0),0)];bottom=fields[position(idx(db,"bottom",1),1)];
@@ -116,6 +120,10 @@ final class Cockpit97 {
         if(index==1)return time();
         if(index==2)return db.calibrated()?Garage.fmt("%,.1f km",db.odo()):"Nicht kalibriert";
         if(index==7)return fuel(data);
+        if(index==11){
+            double oil=data==null?Double.NaN:data.display(92);
+            return Double.isFinite(oil)?Garage.fmt("%.0f °C",oil)+(data.alternative(92)==null?"":" · VW"):"–";
+        }
         if(index==8){
             if(data==null)return "–";
             double flow=data.litresPerHour();
@@ -128,7 +136,7 @@ final class Cockpit97 {
             return Double.isFinite(t)?Garage.fmt("%.0f °C · %s",t,t<50?"kalt":t<80?"wärmt":"warm"):"–";
         }
         int pid=index==4?5:index==5?66:index==6?12:47;
-        double n=data==null?Double.NaN:data.get(pid);
+        double n=data==null?Double.NaN:data.display(pid);
         if(index==3 && !Double.isFinite(n))n=estimate();
         if(index==3 && (tank<=0 || consumption<=0))return "Tankdaten fehlen";
         if(!Double.isFinite(n))return "–";

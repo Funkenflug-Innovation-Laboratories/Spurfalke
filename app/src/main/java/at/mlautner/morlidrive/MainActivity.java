@@ -1632,12 +1632,15 @@ public final class MainActivity extends android.app.Activity {
             this.map.update(fix, DriveService.driving);
             ObdClient.Snapshot snapshot = ObdClient.latest;
             boolean live = snapshot!=null && SystemClock.elapsedRealtime()-snapshot.time<=TripEngine.MAX_GAP_MS;
-            String warm=NavTools.prefs(this).getBoolean("showHeat",true)?Comfort.warmth(snapshot):"";
-            boolean hasFuel=snapshot!=null && Double.isFinite(snapshot.get(47)) || Double.isFinite(layout97.fallbackPercent());
+            boolean showHeat=Edition.OBD && NavTools.prefs(this).getBoolean("showHeat",true);
+            String warm=showHeat?Comfort.warmth(snapshot):"";
+            if(showHeat && warm.isEmpty() && !store.obdMac().isEmpty())warm=live?"Öl –":"Öl – · OBD offline";
+            boolean hasFuel=snapshot!=null && Double.isFinite(snapshot.display(47)) || Double.isFinite(layout97.fallbackPercent());
             if(getResources().getConfiguration().orientation!=2)warm=warm.replace("Wasser ","W ").replace(" · wärmt"," ↑").replace(" · kalt"," ↓");
             DriveUi.updateText(heat,warm);
             heat.setVisibility(warm.isEmpty()?View.GONE:View.VISIBLE);
-            DriveUi.updateText(fuelLevel,hasFuel?"Tank "+layout97.fuel(snapshot):"Tank % einstellen");
+            String fuel=hasFuel?layout97.fuel(snapshot):"% einstellen";
+            DriveUi.updateText(fuelLevel,fuel.startsWith("Start ")?fuel:"Tank "+fuel);
             fuelLevel.setVisibility(View.VISIBLE);
             ((View)heat.getParent()).setVisibility(View.VISIBLE);
             String extras=NavTools.metrics(this,zFresh?fix:null,live?snapshot:null,!speed.dual);

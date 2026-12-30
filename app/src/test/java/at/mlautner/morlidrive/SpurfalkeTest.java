@@ -15,6 +15,93 @@ import static org.junit.Assert.*;
 public class SpurfalkeTest {
     final Context app=RuntimeEnvironment.getApplication();
     final String vin="WVWZZZAUZEA500001";
+    @Test public void toolbarFadesKeepTheSameMapSurface(){
+        for(boolean tilted:new boolean[]{false,true}){
+            int y=MapScene.centerY(1451,0,0,tilted);
+            assertEquals(MapScene.surfaceHeight(1451,y,0,369,tilted),
+                    MapScene.surfaceHeight(1820,y,0,0,tilted));
+            assertEquals(MapScene.surfaceHeight(1451,y,142,0,tilted),
+                    MapScene.surfaceHeight(1593,y+142,0,0,tilted));
+        }
+    }
+
+    @Test public void fullscreenGetsFirstPositionAndZoomBeforeAttachment(){
+        try(org.robolectric.android.controller.ActivityController<android.app.Activity> controller=
+                    Robolectric.buildActivity(android.app.Activity.class).setup()){
+            android.app.Activity a=controller.get();
+            org.mapsforge.map.android.view.MapView map=OfflineBasemap.create(a);
+            try{
+                map.setCenter(new org.mapsforge.core.model.LatLong(48,14));
+                map.getModel().mapViewPosition.setZoomLevel((byte)13,false);
+                MapScene scene=new MapScene(map);
+                org.mapsforge.core.model.LatLong point=new org.mapsforge.core.model.LatLong(47,15);
+                scene.move(new TripEngine.Fix(1000,1,47,15,0,15),true,point);
+                assertEquals(point,map.getModel().mapViewPosition.getCenter());
+                assertEquals(16,map.getModel().mapViewPosition.getZoomLevel());
+                FrameLayout frame=new FrameLayout(a);
+                frame.addView(scene);
+                a.setContentView(frame);
+                scene.move(new TripEngine.Fix(2000,2,47,15,0,15),true,point);
+                assertEquals(point,map.getModel().mapViewPosition.getCenter());
+                frame.removeAllViews();
+            }finally{map.destroyAll();}
+        }
+    }
+
+    @Test public void compassButtonFollowsAcceptedPositionAfterSpikeAndTouch(){
+        try(org.robolectric.android.controller.ActivityController<android.app.Activity> controller=
+                    Robolectric.buildActivity(android.app.Activity.class).setup()){
+            android.app.Activity a=controller.get();
+            FrameLayout root=new FrameLayout(a);
+            a.setContentView(root);
+            MotionOptions.prefs(a).edit().putInt("pan",0).putInt("turn",0).apply();
+            MapScene.settings(a).edit().putBoolean("northUp",true).apply();
+            org.mapsforge.map.android.view.MapView map=OfflineBasemap.create(a);
+            try{
+                MapScene scene=new MapScene(map);
+                root.addView(scene);
+                CenterButton center=CenterButton.attach(root,()->{scene.orient(true);scene.recenter();},scene);
+                root.measure(View.MeasureSpec.makeMeasureSpec(520,View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(700,View.MeasureSpec.EXACTLY));
+                root.layout(0,0,520,700);
+                DriveService.heading=90;
+                scene.move(new TripEngine.Fix(1000,1,47,15,36,4),true,new org.mapsforge.core.model.LatLong(47,15));
+                scene.move(new TripEngine.Fix(2000,2,47,16,36,4),true,new org.mapsforge.core.model.LatLong(47,16));
+                scene.orient(false);
+                map.setCenter(new org.mapsforge.core.model.LatLong(48,16));
+                assertTrue(root.findViewWithTag("compass-center").performClick());
+                assertFalse(MapScene.settings(a).getBoolean("northUp",true));
+                assertEquals(15,map.getModel().mapViewPosition.getCenter().longitude,.000001);
+                assertEquals(0,MapScene.arc(-90,map.getMapRotation().degrees),.01);
+                MotionEvent e=MotionEvent.obtain(0,0,MotionEvent.ACTION_DOWN,10,10,0);
+                scene.gesture(e,true,()->{});
+                scene.move(new TripEngine.Fix(3000,3,47,15.00026,36,4),true,new org.mapsforge.core.model.LatLong(47,15.00026));
+                assertEquals(15,map.getModel().mapViewPosition.getCenter().longitude,.000001);
+                e.setAction(MotionEvent.ACTION_UP);
+                scene.gesture(e,true,()->{});
+                e.recycle();
+                assertEquals(15.00026,map.getModel().mapViewPosition.getCenter().longitude,.000001);
+                int zoom=map.getModel().mapViewPosition.getZoomLevel();
+                for(int time:new int[]{100,240}){
+                    MotionEvent tap=MotionEvent.obtain(time,time,MotionEvent.ACTION_DOWN,300,300,0);
+                    scene.dispatchTouchEvent(tap);
+                    tap.recycle();
+                    tap=MotionEvent.obtain(time,time+40,MotionEvent.ACTION_UP,300,300,0);
+                    scene.dispatchTouchEvent(tap);
+                    tap.recycle();
+                }
+                assertEquals(zoom+1,map.getModel().mapViewPosition.getZoomLevel());
+                assertEquals(15.00026,map.getModel().mapViewPosition.getCenter().longitude,.000001);
+                center.hidePair();
+                assertEquals(View.GONE,center.compass.getVisibility());
+            }finally{
+                DriveService.heading=Double.NaN;
+                root.removeAllViews();
+                map.destroyAll();
+            }
+        }
+    }
+
     @Test public void acceptsOnlyCompleteConsistentFrames(){
         StringBuilder b=new StringBuilder();
         for(char c:vin.toCharArray())b.append(Integer.toHexString(c));
