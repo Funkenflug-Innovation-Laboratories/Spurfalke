@@ -2,9 +2,13 @@
 
 Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
 
-## Android CAR 1.0.2 · Build 21
+## Android CAR 1.0.2 · Build 22
 
 Das Taxometer zeigt den OBD-Verbrauch, die erfasste Strecke und die Quelle der Schätzung. Die Fahrtenliste enthält Kosten pro Fahrt und Monat. Das Tankbuch trennt die Preise nach Sorte.
+
+Für die automatische NAS-Sicherung gibst du den vorhandenen Ordner als `IP/Freigabe/Ordner` ein. Mit dem Augensymbol in jedem der drei Felder kannst du deine Eingabe prüfen. Verwende für die Sicherung ein anderes Passwort als für den NAS-Zugang. Ab vier Zeichen kannst du sichern.
+
+Bei einem kurzen Sicherungspasswort erzeugt die App einmalig einen zusätzlichen Schlüssel. Bewahre ihn getrennt vom Handy auf. Nach einer Neuinstallation oder einem Gerätewechsel brauchst du ihn zusammen mit dem kurzen Passwort. Auf dem bisherigen Gerät lässt er sich in der NAS-Sicherung erneut anzeigen. Für ältere Sicherungen gilt weiterhin das damalige Passwort.
 
 ## Downloads für Android 1.0.1 · Build 4
 

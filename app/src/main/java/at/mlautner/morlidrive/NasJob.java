@@ -51,12 +51,13 @@ public final class NasJob extends JobService {
         AlertDialog dialog=new DriveDialog(a).setTitle("NAS · WLAN-Sicherung").setView(ui.scroll(box))
             .setNegativeButton("Zurück",null).create();
         ApiCredentials keys=new ApiCredentials(a,"nasLogin");
+        BackupPassword passwords=new BackupPassword(a);
         ui.add(box,ui.text(p.getString("status","Aus")+(p.getBoolean("on",false)?" · "+p.getString("wifi",""):""),15,DriveUi.GREEN));
         ui.add(box,ui.text("Im Heim-WLAN einschalten. Nach Fahrtende wird eine verschlüsselte Kopie aller Fahrzeuge mit Fahrten, Positionen, Tankbuch und Sensordaten gespeichert. Für die Wiederherstellung das separate Sicherungspasswort aufbewahren.",14,DriveUi.TEXT));
         EditText dest=ui.field(box,"Existierender SMB-Ordner","IP/Freigabe/Ordner",p.getString("dest",""),1);
         EditText user=ui.field(box,"NAS-Benutzer","Mit Schreib- und Leserechten","",1);
         EditText pass=ui.field(box,"NAS-Passwort","","",129);
-        EditText backup=ui.field(box,"Eigenes Sicherungspasswort","Mindestens 12 Zeichen","",129);
+        EditText backup=ui.field(box,"Eigenes Sicherungspasswort",BackupPassword.HINT,"",129);
         EditText confirm=ui.field(box,"Sicherungspasswort wiederholen","","",129);
         for(EditText field:new EditText[]{user,pass,backup,confirm})field.setSaveEnabled(false);
         String saved=p.getString("dest","")+"|"+p.getString("wifi","");
@@ -71,6 +72,7 @@ public final class NasJob extends JobService {
         }catch(Exception e){pass.setError("Gespeicherter Zugang nicht lesbar");}
         SecretField.attach(ui,pass,dialog.getWindow(),()->password(keys,dest,user,p,1),dest,user);
         SecretField.attach(ui,backup,dialog.getWindow(),()->password(keys,dest,user,p,2),dest,user);
+        SecretField.entry(ui,confirm,dialog.getWindow());
         ui.action(box,"Aktuelles WLAN merken und sichern",DriveUi.GREEN,()->{
             String network=wifi(a),path=dest.getText().toString().trim();
             if(network.isEmpty()){dest.setError("Heim-WLAN, Standortzugriff und GPS prüfen");return;}
@@ -84,15 +86,21 @@ public final class NasJob extends JobService {
                 }catch(Exception e){pass.setError("Zugang bitte neu eingeben");return;}
             }
             if(name.isEmpty() || pw.isEmpty()){pass.setError("NAS-Zugang fehlt");return;}
-            if(secret.length()<12 || pw.equals(secret)){backup.setError("Anderes Passwort mit mindestens 12 Zeichen wählen");return;}
+            if(!BackupPassword.valid(secret)){backup.setError(BackupPassword.HINT);return;}
+            if(pw.equals(secret)){backup.setError("Bitte ein anderes Passwort als beim NAS verwenden");return;}
             if(!reuse && !secret.equals(confirm.getText().toString())){confirm.setError("Passwörter stimmen nicht überein");return;}
-            try{
-                keys.save(path+"|"+network,new JSONArray().put(name).put(pw).put(secret).toString());
-                p.edit().putBoolean("on",true).putString("dest",path).putString("wifi",network).apply();
-                schedule(a);dialog.dismiss();
-                Toast.makeText(a,"NAS-Sicherung eingeplant",Toast.LENGTH_LONG).show();
-            }catch(Exception e){pass.setError("Android-Schlüsselspeicher nicht verfügbar");}
+            String login=new JSONArray().put(name).put(pw).put(secret).toString();
+            passwords.prepare(a,secret,()->{
+                if(!network.equals(wifi(a))){dest.setError("Heim-WLAN prüfen");return;}
+                try{
+                    keys.save(path+"|"+network,login);
+                    p.edit().putBoolean("on",true).putString("dest",path).putString("wifi",network).apply();
+                    schedule(a);dialog.dismiss();
+                    Toast.makeText(a,"NAS-Sicherung eingeplant",Toast.LENGTH_LONG).show();
+                }catch(Exception e){pass.setError("Android-Schlüsselspeicher nicht verfügbar");}
+            });
         });
+        passwords.addKeyButton(a,ui,box);
         if(p.getBoolean("on",false)){
             ui.action(box,"Jetzt erneut sichern",DriveUi.BLUE,()->{schedule(a);dialog.dismiss();});
             ui.action(box,"Ausschalten und Zugang entfernen",DriveUi.AMBER,()->{
@@ -161,7 +169,7 @@ public final class NasJob extends JobService {
         JSONArray auth=new JSONArray(new ApiCredentials(this,"nasLogin").load(path+"|"+network));
         report.stage="Archiv";
         ByteArrayOutputStream out=new ByteArrayOutputStream();
-        char[] secret=auth.getString(2).toCharArray();
+        char[] secret=new BackupPassword(this).unlock(auth.getString(2),"");
         try(Store db=new Store(this)){Backup97.save(db,out,secret);}
         finally{Arrays.fill(secret,'\0');}
         byte[] bytes=out.toByteArray();
