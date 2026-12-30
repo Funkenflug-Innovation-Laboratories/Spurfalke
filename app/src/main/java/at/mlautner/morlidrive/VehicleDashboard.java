@@ -16,6 +16,7 @@ final class VehicleDashboard {
     private final MainActivity activity;
     private final Runnable back;
     private android.widget.LinearLayout grid;
+    private MeterGrid tileGrid;
     private android.widget.LinearLayout root;
     private android.widget.TextView status;
     private final Store store;
@@ -67,9 +68,12 @@ final class VehicleDashboard {
     }
 
     private void load() {
+        profileId=store.activeVehicle();
+        tiles.clear();
+        columns=3;
         try {
-            this.columns = Math.max(2, Math.min(4, Integer.parseInt(this.store.get("vehicle_columns", "3"))));
-            org.json.JSONArray jSONArray = new org.json.JSONArray(this.store.get("vehicle_tiles", "[]"));
+            this.columns = Math.max(2,Math.min(4,Integer.parseInt(store.get("vehicle_columns_"+profileId,store.get("vehicle_columns","3")))));
+            org.json.JSONArray jSONArray = new org.json.JSONArray(store.get("vehicle_tiles_"+profileId,store.get("vehicle_tiles","[]")));
             java.util.HashSet hashSet = new java.util.HashSet();
             for (int i = 0; i < jSONArray.length(); i++) {
                 org.json.JSONObject jSONObject = jSONArray.getJSONObject(i);
@@ -120,9 +124,47 @@ final class VehicleDashboard {
             } catch (org.json.JSONException unused) {
             }
         }
-        this.store.set("vehicle_columns", Integer.toString(this.columns));
-        this.store.set("vehicle_tiles", jSONArray.toString());
+        this.store.set("vehicle_columns_"+profileId, Integer.toString(this.columns));
+        this.store.set("vehicle_tiles_"+profileId, jSONArray.toString());
         request();
+    }
+
+    // Keep unavailable channels in their old slots when the adapter reconnects.
+    static java.util.List<Integer> ordered(String saved,java.util.Set<Integer> available){
+        java.util.Set<Integer> order=new java.util.LinkedHashSet<>();
+        for(String s:saved.split(","))try{
+            int id=Integer.parseInt(s);
+            if(available.contains(id))order.add(id);
+        }catch(NumberFormatException ignored){}
+        order.addAll(available);
+        return new java.util.ArrayList<>(order);
+    }
+
+    static String mergeOrder(String old,java.util.List<Integer> moved){
+        java.util.Set<Integer> allIds=new java.util.LinkedHashSet<>();
+        for(String s:old.split(","))try{allIds.add(Integer.parseInt(s));}catch(NumberFormatException ignored){}
+        java.util.Set<Integer> visible=new java.util.HashSet<>(moved);
+        allIds.addAll(moved);
+        int next=0;
+        java.util.StringJoiner encoded=new java.util.StringJoiner(",");
+        for(int id:allIds)encoded.add(Integer.toString(visible.contains(id)?moved.get(next++):id));
+        return encoded.toString();
+    }
+
+    void move(int from,int to){
+        if(!canEdit() || profileId!=store.activeVehicle() || from==to || Math.min(from,to)<0 ||
+                Math.max(from,to)>=meters.size())return;
+        if(all){
+            String key="live_order_"+profileId;
+            java.util.List<Integer> ids=new java.util.ArrayList<>();
+            for(Meter m:meters)ids.add(m.t.id);
+            ids.add(to,ids.remove(from));
+            store.set(key,mergeOrder(store.get(key,""),ids));
+        }else{
+            tiles.add(to,tiles.remove(from));
+            save();
+        }
+        rebuild();
     }
 
     boolean showingSensors() { return all; }
@@ -140,6 +182,7 @@ final class VehicleDashboard {
     private static final int[] FIRST={47,92,94,PER_MINUTE};
 
     android.view.View create(boolean showAll) {
+        if(tileGrid!=null)tileGrid.cancel();
         all=showAll;
         if(!store.obdMac().isEmpty())ObdClient.testForFiveMinutes();
         root=box(true);
@@ -197,6 +240,7 @@ final class VehicleDashboard {
 
     private void rebuild() {
         if(grid==null)return;
+        if(tileGrid!=null)tileGrid.cancel();
         styleTab(overview,!all);
         styleTab(sensors,all);
         displayed=ObdClient.supported;
@@ -212,7 +256,7 @@ final class VehicleDashboard {
             for(int id:new int[]{0x24,0x25,0x34,0x35})if(channels.contains(id))ids.add(id);
             for(ObdCodec.Signal s:ObdCodec.SIGNALS)
                 if(channels.contains(s.pid))ids.add(s.pid);
-            for(int id:ids)visible.add(new Tile(id,false,false));
+            for(int id:ordered(store.get("live_order_"+profileId,""),ids))visible.add(new Tile(id,false,false));
         }
         grid.removeAllViews();
         regeneration=null;
@@ -226,22 +270,13 @@ final class VehicleDashboard {
         meters.clear();
         int width=activity.getResources().getConfiguration().screenWidthDp;
         int count=Math.min(all?4:columns,Math.max(1,(width-12)/151));
-        android.widget.LinearLayout row=null;
-        int used=0;
+        tileGrid=new MeterGrid(scroll,count,this::canEdit,this::move);
+        grid.addView(tileGrid,new android.widget.LinearLayout.LayoutParams(-1,-2));
         for(Tile tile:visible) {
-            int span=tile.wide?count:1;
-            if(row==null||used+span>count){
-                if(row!=null && used<count) row.addView(new android.view.View(activity),new android.widget.LinearLayout.LayoutParams(0,1,count-used));
-                row=box(false);
-                grid.addView(row,new android.widget.LinearLayout.LayoutParams(-1,dp(168)));
-                used=0;
-            }
             Meter meter=new Meter(tile);
-            android.widget.LinearLayout.LayoutParams lp=new android.widget.LinearLayout.LayoutParams(0,-1,span);
-            lp.setMargins(dp(4),dp(4),dp(4),dp(4));
-            row.addView(meter,lp);meters.add(meter);used+=span;
+            tileGrid.addMeter(meter,tile.wide);
+            meters.add(meter);
         }
-        if(row!=null && used<count)row.addView(new android.view.View(activity),new android.widget.LinearLayout.LayoutParams(0,1,count-used));
         raw=details=null;
         if(all){
             details=text("",15,TEXT);
@@ -481,7 +516,7 @@ final class VehicleDashboard {
     }
 
     private void showProfile(){
-        profileId=store.activeVehicle();
+        if(profileId!=store.activeVehicle())load();
         tank=new Cockpit97(store);
         String caption=activity.vehicleCaption();
         profile.setText("▾  "+caption);
@@ -497,6 +532,7 @@ final class VehicleDashboard {
             return;
         }
         profile.setEnabled(!NavTools.locked(activity));
+        if(NavTools.locked(activity) && tileGrid!=null)tileGrid.cancel();
         customize.setVisibility(!NavTools.locked(activity)?android.view.View.VISIBLE:android.view.View.INVISIBLE);
         if(all && displayed!=ObdClient.supported){rebuild();return;}
         long now=android.os.SystemClock.elapsedRealtime();
@@ -517,7 +553,7 @@ final class VehicleDashboard {
         boolean connected="OBD verbunden".equals(ObdClient.status);
         status.setTextColor(connected?0xff75e4c4:MUTED);
         String count=all?"   ·   "+received+" Messwerte   ·   Verlauf 60 s":"";
-        DriveUi.updateText(status,(connected?"●  Verbunden":ObdClient.status)+count);
+        DriveUi.updateText(status,tileGrid.dragging()?"Zum Verschieben ziehen und loslassen":(connected?"●  Verbunden":ObdClient.status)+count);
         if(raw!=null){
             String report=DriveService.regeneration.details(profileId,now);
             regeneration.setVisibility(report.isEmpty()?android.view.View.GONE:android.view.View.VISIBLE);
@@ -598,7 +634,6 @@ final class VehicleDashboard {
                 tank.recalc();
                 update();
             }));
-            if(!all)setOnLongClickListener(v->{m75lambda$edit$3$atmlautnermorlidriveVehicleDashboard(t);return true;});
         }
         String format(double v){
             if(!Double.isFinite(v))return "–";

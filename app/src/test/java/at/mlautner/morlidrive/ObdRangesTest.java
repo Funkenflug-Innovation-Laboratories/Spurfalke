@@ -40,9 +40,9 @@ public class ObdRangesTest {
             if(cmd.equals("2222B0"))throw new java.io.IOException();
             return "7F2231";
         };
-        for(int i=0;i<4;i++)c.poll(link,1500*i,true,false);
+        for(int i=0;i<5;i++)c.poll(link,1500*i,true,false);
         sent.clear();
-        assertThrows(java.io.IOException.class,()->c.poll(link,6100,true,true));
+        assertThrows(java.io.IOException.class,()->c.poll(link,7600,true,true));
         assertEquals(List.of("ATSH714","ATCRA77E","ATFCSH714","ATFCSD300000","ATFCSM1",
                 "2222B0","ATFCSM0","ATSH7DF","ATCRA"),sent);
     }
@@ -112,15 +112,16 @@ public class ObdRangesTest {
         assertEquals(-1,VwCluster.dashVolume(packet.replace("3:","4:")));
         assertEquals(-1,VwCluster.dashVolume(packet.substring(0,packet.length()-2)));
         assertEquals(-1,VwCluster.dashVolume(packet.replace("6222B0","6222B1")));
-        for(String target:List.of("2214B4","2224FC","2222B0")){
+        for(String target:List.of("2214B4","2224FC","22100C","2222B0")){
             VwCluster c=new VwCluster(1,50);
             VwCluster.Link link=cmd->{
                 if(cmd.equals("ATDPN"))return "6";
                 if(cmd.startsWith("AT"))return "OK";
                 if(!cmd.equals(target))return "7F2231";
-                return cmd.equals("2214B4")?"6214B409C4":cmd.equals("2224FC")?"6224FC00FA":packet;
+                return cmd.equals("2214B4")?"6214B409C4":cmd.equals("2224FC")?"6224FC00FA":
+                        cmd.equals("22100C")?"62100C09C4":packet;
             };
-            for(int i=0;i<5;i++)c.poll(link,1500*i,true,false);
+            for(int i=0;i<6;i++)c.poll(link,1500*i,true,false);
             assertEquals(50,c.tank.value,0);
         }
     }

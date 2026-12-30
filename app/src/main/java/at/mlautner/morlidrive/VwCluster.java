@@ -12,7 +12,7 @@ final class VwCluster {
     private enum Fuel {
         CLUSTER("2206",false,1,1), CLUSTER_FINE("229A",false,2,8),
         PERCENT("F42F",true,1,255), VOLUME("14B4",true,2,100), LEVEL("24FC",true,2,10),
-        DASH_VOLUME("22B0",false,2,10);
+        ENGINE_FINE("100C",true,2,100), DASH_VOLUME("22B0",false,2,10);
         final String did;
         final boolean engine;
         final int bytes,divisor;
@@ -139,7 +139,8 @@ final class VwCluster {
             tank=new Reading(percent?100*scaled:100*scaled/capacity,now,label);
         }
         boolean block=source==Fuel.DASH_VOLUME;
-        fuelState="Tank "+source.did+" "+(valid?"gelesen":raw>=0?"außerhalb Tankgröße":
+        fuelState="Tank "+source.did+" "+(valid?"gelesen":raw==65535?"nicht verfügbar":
+                raw>=0?String.format(Locale.ROOT,"außerhalb Tankgröße (%04X)",raw):
                 block?blockStatus(answer):missing(answer));
         nextTank=now+(valid?(block?30000:7000):60000);
     }
