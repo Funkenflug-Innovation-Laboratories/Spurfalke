@@ -53,6 +53,15 @@ final class Cockpit97 {
     String vehicle;
     boolean calibratedStart;
     double manualPercent;
+    private double testLitres;
+    private boolean tankTest;
+    private String adapter;
+    TankComparison compareTank(ObdClient.Snapshot data){
+        if(!tankTest)return null;
+        int raw=data!=null && data.golfTdi && adapter.equals(data.adapter)?data.tankProbe():-1;
+        if(raw<0 && !Double.isFinite(testLitres))return null;
+        return TankComparison.of(raw,testLitres,tank,estimate());
+    }
     double fallbackPercent(){
         double n=estimate();
         return Double.isFinite(n)?n:manualPercent;
@@ -65,6 +74,18 @@ final class Cockpit97 {
         double distance=distanceFromStart();
         if(!(distance>=0))return Double.NaN;
         return Math.max(0,Math.min(100,(startLitres-distance*consumption)*100/tank));
+    }
+    double estimatedRange(double percent){
+        if(!(tank>0 && consumption>0 && percent>=0 && percent<=100))return Double.NaN;
+        double km=tank*percent/100/consumption;
+        return Double.isFinite(km)?km:Double.NaN;
+    }
+    String range(ObdClient.Snapshot data){
+        double reported=data==null?Double.NaN:data.rangeKm();
+        if(Double.isFinite(reported))return Garage.fmt("%.0f km · VW",reported);
+        double percent=data==null?Double.NaN:data.display(47);
+        double km=estimatedRange(Double.isFinite(percent)?percent:estimate());
+        return Double.isFinite(km)?Garage.fmt("≈ %.0f km",km):"";
     }
     String fuel(ObdClient.Snapshot data){
         if(data!=null && Double.isFinite(data.display(47)))return ObdClient.tankLabel(data);
@@ -85,6 +106,9 @@ final class Cockpit97 {
         tank=Comfort.number(db.get(key(db,"tank"),"0"));
         if(!Double.isFinite(tank))tank=0;
         vehicle=db.vehicleArg();
+        adapter=db.obdMac();
+        tankTest="1".equals(db.get(key(db,"vwCluster"),"0")) && VwCluster.golfTdi(db);
+        testLitres=Comfort.number(db.get(key(db,"tankTestLitres"),""));
         double obd=ObdFuel.current(db,FuelArchive.selection(db)).average();
         Logbook.Rate r=new Logbook.Rate(db.query("SELECT odo,full,liters,total FROM fuel WHERE vehicle_id=? ORDER BY time,id",vehicle));
         double manual=Comfort.number(db.get(key(db,"consumption"),""));
@@ -148,10 +172,11 @@ final class Cockpit97 {
         }
         int pid=index==4?5:index==5?66:index==6?12:47;
         double n=data==null?Double.NaN:data.display(pid);
-        if(index==3 && !Double.isFinite(n))n=estimate();
-        if(index==3 && (tank<=0 || consumption<=0))return "Tankdaten fehlen";
+        if(index==3){
+            String range=range(data);
+            return range.isEmpty()?"Tankdaten fehlen":range;
+        }
         if(!Double.isFinite(n))return "–";
-        if(index==3)return Garage.fmt("ca. %.0f km",tank*n/100/consumption);
         return Garage.fmt(index==4?"%.0f °C":index==5?"%.1f V":index==6?"%.0f U/min":"%.0f %%",n);
     }
 }

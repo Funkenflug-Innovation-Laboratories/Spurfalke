@@ -36,9 +36,9 @@ final class ObdClient implements AutoCloseable {
         final Map<Integer,String> raw;
         final double lambdaMax;
         final boolean dieselEstimate;
-        final String clusterStatus;
+        final String clusterStatus,tankStatus;
         private final Map<Integer,Previous> previous;
-        private final VwCluster.Reading vwTank,vwOil,vwInjection;
+        private final VwCluster.Reading vwTank,vwOil,vwInjection,vwRange,vwProbe;
         final boolean golfTdi;
         Snapshot(Map<Integer,Double> v,Map<Integer,Long> t){this(v,t,"");}
         Snapshot(Map<Integer,Double> v,Map<Integer,Long> t,String mac){this(v,t,mac,Collections.emptyMap());}
@@ -53,7 +53,10 @@ final class ObdClient implements AutoCloseable {
             previous=new HashMap<>(earlier);
             this.lambdaMax=lambdaMax;
             clusterStatus=cluster==null?"":cluster.status();
+            tankStatus=cluster==null?"":cluster.tankStatus();
             vwTank=cluster==null?null:cluster.tank;
+            vwRange=cluster==null?null:cluster.range;
+            vwProbe=cluster==null?null:cluster.tankProbe;
             vwOil=cluster==null?null:cluster.oil;
             this.golfTdi=golfTdi;
             vwInjection=cluster==null?null:cluster.injection;
@@ -143,6 +146,12 @@ final class ObdClient implements AutoCloseable {
             VwCluster.Reading r=p==0x2F?vwTank:p==0x5C?vwOil:null;
             return r!=null && r.fresh(SystemClock.elapsedRealtime()) && !Double.isFinite(get(p))?r:null;
         }
+        int tankProbe(){
+            return vwProbe!=null && vwProbe.fresh(SystemClock.elapsedRealtime())?(int)vwProbe.value:-1;
+        }
+        double rangeKm(){
+            return vwRange!=null && vwRange.fresh(SystemClock.elapsedRealtime())?vwRange.value:Double.NaN;
+        }
         double display(int p){
             if(p==0xA2 && !recentInjection(p))return vwAt(SystemClock.elapsedRealtime());
             VwCluster.Reading r=alternative(p);
@@ -158,12 +167,47 @@ final class ObdClient implements AutoCloseable {
         if(Double.isFinite(value))return Garage.fmt("%.0f %%",value)+(data.alternative(0x2F)==null?"":" · VW");
         return data==null?"OBD offline":"Kein Messwert";
     }
+    static String tankInfo(Snapshot data){
+        if(data==null)return "Kein aktueller Messwert vom Fahrzeug.";
+        if(Double.isFinite(data.get(0x2F)))return "Vom Fahrzeug · "+tankLabel(data)+" · OBD 2F";
+        VwCluster.Reading vw=data.alternative(0x2F);
+        if(vw!=null)return "Vom Fahrzeug · "+Garage.fmt("%.0f %%",vw.value)+" · "+vw.label;
+        return "Kein aktueller Tankwert über OBD 2F."+(data.tankStatus.isEmpty()?"":"\n"+data.tankStatus);
+    }
     static boolean priority(int pid){return pid==0x2F || pid==0x5C || pid==0x5E || pid==0x9D || pid==0xA2;}
     static boolean pollPid(int pid,Set<Integer> reported,boolean probed){
         if(!ObdCodec.dataPid(pid))return false;
         if(reported==null)return ObdCodec.find(pid)!=null;
         return reported.contains(pid) || priority(pid) && !probed;
     }
+
+    /** One discovery per socket. An ECU that is waking up can answer normal
+     * reads before it answers the supported-PID query. */
+    static final class Discovery {
+        private int base,misses;
+        private long retryAt;
+        private final Set<Integer> detected=new HashSet<>();
+
+        boolean due(long now){return base>=0 && now>=retryAt;}
+        String command(){return String.format(Locale.US,"01%02X",base);}
+        boolean accept(String response,long now){
+            Set<Integer> page=ObdCodec.supportPage(response,base);
+            if(page==null || (base==0 && page.isEmpty())){
+                retryAt=now+1000L*retrySeconds(misses++);
+                return false;
+            }
+            misses=0;
+            for(int p:page)if(ObdCodec.dataPid(p))detected.add(p);
+            base=base<0xE0 && page.contains(base+32)?base+32:-1;
+            return true;
+        }
+        Set<Integer> signals(Set<Integer> known){
+            Set<Integer> result=new HashSet<>(detected);
+            if(known!=null)result.addAll(known);
+            return result.isEmpty()?null:Collections.unmodifiableSet(result);
+        }
+    }
+
     private final Map<Integer,Long> timedOut=new HashMap<>();
     static final class Readings {
         final Map<Integer,Double> values=new HashMap<>();
@@ -172,13 +216,27 @@ final class ObdClient implements AutoCloseable {
         final Map<Integer,Long> retryAfter=new HashMap<>();
         private final Map<Integer,Integer> misses=new HashMap<>();
         private final Map<Integer,Previous> previous=new HashMap<>();
-        final ObdCodec.Ranges ranges;
+        private final ObdCodec.Ranges ranges=new ObdCodec.Ranges();
         boolean golfTdi;
-        private final boolean inferDiesel;
+        private boolean inferDiesel;
         Readings(){this(null);}
-        Readings(Set<Integer> reported){
-            ranges=new ObdCodec.Ranges(reported);
-            inferDiesel=reported!=null && reported.contains(1) && !reported.contains(0x51);
+        Readings(Set<Integer> reported){configure(reported);}
+        void configure(Set<Integer> reported){
+            if(reported==null)return;
+            inferDiesel=reported.contains(1) && !reported.contains(0x51);
+            // Keep timestamps and already verified scales from this connection.
+            // If a newly advertised scale is unknown, discard values decoded
+            // using the default scale until the configuration PID is read.
+            for(int pid:new int[]{0x4F,0x50}){
+                if(!reported.contains(pid) || raw.containsKey(pid))continue;
+                ranges.require(pid);
+                retryAfter.remove(pid);
+                for(int p:new ArrayList<>(raw.keySet()))
+                    if(ObdCodec.Ranges.scalePid(p)==pid)forget(p);
+            }
+        }
+        private void forget(int p){
+            values.remove(p);times.remove(p);raw.remove(p);previous.remove(p);
         }
         Snapshot snapshot(String mac,VwCluster cluster){
             return new Snapshot(values,times,mac,raw,cluster,ranges.lambdaMax(),inferDiesel,previous,
@@ -217,7 +275,7 @@ final class ObdClient implements AutoCloseable {
                 // Keep the original timestamp. A missed poll never makes an old value fresh.
                 if(slow && hasRecent(p,now))return false;
             }
-            values.remove(p);times.remove(p);raw.remove(p);previous.remove(p);
+            forget(p);
             return false;
         }
         boolean hasRecent(int p,long now){
@@ -265,15 +323,13 @@ final class ObdClient implements AutoCloseable {
         InputStream in=s.getInputStream();OutputStream out=s.getOutputStream();for(String cmd:new String[]{"ATZ","ATE0","ATL0","ATS0","ATH0","ATSP0"})exchange(s,in,out,cmd,12000);
         status="Adapter antwortet – prüfe Fahrzeug";
         failure="Adapter verbunden · keine Antwort vom Fahrzeug";
-            Set<Integer> detected=new HashSet<>();
-            for(int base=0;base<=0xE0&&!closed&&powered();base+=32){
-                String command=String.format(Locale.US,"01%02X",base);
-                Set<Integer> page=ObdCodec.supported(exchange(s,in,out,command,base==0?18000:6000),base);
-                detected.addAll(page);
-                if(!page.contains(base+32))break;
+            Discovery discovery=new Discovery();
+            while(!closed && powered() && discovery.due(SystemClock.elapsedRealtime())){
+                String reply=exchange(s,in,out,discovery.command(),discovery.base==0?18000:6000);
+                if(!discovery.accept(reply,SystemClock.elapsedRealtime()))break;
             }
-            detected.removeIf(p->!ObdCodec.dataPid(p));
-            supported=detected.isEmpty()?null:Collections.unmodifiableSet(detected);
+            if(closed)break;
+            supported=discovery.signals(null);
             Readings readings=new Readings(supported);
             Map<Integer,Double> values=readings.values;
             Map<Integer,Long> times=readings.times;
@@ -361,6 +417,19 @@ final class ObdClient implements AutoCloseable {
                 }
             }
             long at=SystemClock.elapsedRealtime();
+            // Only retry after real ECU data, one missing page between normal
+            // polling rounds. Do not reset the adapter or interrupt the trip.
+            if(!closed && got && discovery.due(at) && powered()){
+                String reply=exchange(s,in,out,discovery.command(),6000);
+                at=SystemClock.elapsedRealtime();
+                if(closed)break;
+                if(discovery.accept(reply,at)){
+                    Set<Integer> updated=discovery.signals(supported==null?readings.raw.keySet():supported);
+                    readings.configure(updated);
+                    supported=updated;
+                    latest=readings.snapshot(mac,current==cluster?current:null);
+                }
+            }
             if(!closed && got && current!=null && current==cluster && at>=clusterRetry){
                 clusterRetry=at+120000;
                 current.poll(cmd->exchange(s,in,out,cmd,3000),at,

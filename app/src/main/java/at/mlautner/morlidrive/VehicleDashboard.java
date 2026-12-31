@@ -621,6 +621,7 @@ final class VehicleDashboard {
         final String title,unitText;
         final ObdCodec.Signal signal;
         String reading="–",range="";
+        String comparison="";
         double current=Double.NaN;
 
         Meter(Tile tile) {
@@ -650,14 +651,25 @@ final class VehicleDashboard {
             range=Double.isFinite(series.min())?"Min "+format(series.min())+"   Max "+format(series.max()):"";
             ObdClient.Snapshot data=ObdClient.latest;
             VwCluster.Reading cluster=data==null?null:data.alternative(t.id);
+            if(t.id==47){
+                TankComparison second=tank.compareTank(data);
+                comparison=second==null?"":second.compact();
+                if(second!=null && approx && Double.isFinite(v))reading=Garage.fmt("≈ %.1f",v);
+            }
             if(cluster!=null)range=cluster.label;
+            if(t.id==47 && Double.isFinite(v)){
+                String remaining=tank.range(data);
+                String source=approx?"Schätzung":cluster!=null?"VW":"OBD";
+                range=remaining.isEmpty()?source:source+" · "+remaining;
+            }
             if(t.id==BOOST && !Double.isFinite(v))range="Druckwerte fehlen";
             if(approx && t.id!=47 && data!=null && data.dieselEstimate)range="Diesel angenommen";
             if(!Double.isFinite(v) && (t.id==47 || t.id==92 || t.id==94 || t.id==PER_MINUTE)){
                 range=t.id==47?"Antippen zum Einstellen":ObdClient.latest==null?"Warte auf OBD":"Kein OBD-Wert";
                 if(t.id==47 && manual)range=tank.fuel(null);
             }
-            setContentDescription(title+", "+(Double.isFinite(v)?reading+" "+unitText:"kein Messwert")+", "+range);
+            setContentDescription(title+", "+(Double.isFinite(v)?reading+" "+unitText:"kein Messwert")+", "+range+
+                    (comparison.isEmpty()?"":", "+comparison));
             invalidate();
         }
         void caption(android.graphics.Canvas c,String s,float y,int size,int color,boolean bold){
@@ -677,6 +689,12 @@ final class VehicleDashboard {
             caption(c,title,23,14,0xffd0deef,true);
             ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);
             ink.setStyle(android.graphics.Paint.Style.STROKE);
+            if(!comparison.isEmpty()){
+                caption(c,reading+" "+unitText,61,28,live?TEXT:MUTED,true);
+                caption(c,comparison,98,19,DriveUi.AMBER,true);
+                caption(c,range,138,12,MUTED,false);
+                return;
+            }
             if(t.gauge){
                 float r=Math.min(dp(49),mid-dp(13));
                 arc.set(mid-r,dp(91)-r,mid+r,dp(91)+r);

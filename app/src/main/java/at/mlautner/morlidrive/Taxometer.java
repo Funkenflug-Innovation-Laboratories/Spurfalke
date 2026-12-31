@@ -28,6 +28,53 @@ final class Taxometer {
         return String.format(Locale.GERMANY,pattern,values);
     }
     static String rate(double value){return Double.isFinite(value)?fmt("%.2f l/100 km",value):"–";}
+    static String liveRate(int source,double flow,double speed){
+        if(!Double.isFinite(flow) || flow<0)return "–";
+        String prefix=source==0?"":"≈ ";
+        return prefix+fmt("%.2f l/h",flow)+(speed>=5 && Double.isFinite(speed)?"\n"+prefix+rate(100*flow/speed):"");
+    }
+
+    private void liveComparison(LinearLayout details){
+        LinearLayout card=ui.card(details,"Live-Verbrauch",GREEN);
+        TextView hint=ui.text("",14,MUTED);
+        ui.add(card,hint);
+        LinearLayout rows=ui.column();
+        ui.add(card,rows);
+        TextView[] values=new TextView[ObdFuel.COUNT];
+        for(int i=0;i<values.length;i++){
+            LinearLayout row=ui.row();
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(ui.text(ObdFuel.SOURCES[i],15,TEXT),new LinearLayout.LayoutParams(0,-2,1));
+            values[i]=ui.title("–",15,GREEN);
+            values[i].setGravity(Gravity.END);
+            row.addView(values[i],new LinearLayout.LayoutParams(0,-2,1));
+            ui.add(rows,row);
+        }
+        Runnable refresh=new Runnable(){
+            @Override public void run(){
+                if(!card.isAttachedToWindow())return;
+                ObdClient.Snapshot data=ObdClient.latest;
+                boolean connected=data!=null && vehicle.equals(db.vehicleArg()) && data.adapter.equals(db.obdMac());
+                rows.setVisibility(connected?View.VISIBLE:View.GONE);
+                if(connected){
+                    ObdFuel.Reading r=data.fuelReading();
+                    double speed=SpeedDial.liveObd(data,android.os.SystemClock.elapsedRealtime());
+                    for(int i=0;i<values.length;i++){
+                        DriveUi.updateText(values[i],liveRate(i,r.flow[i],speed));
+                        values[i].setTextColor(Double.isFinite(r.flow[i])?GREEN:MUTED);
+                    }
+                    DriveUi.updateText(hint,"≈ berechnet   ·   – kein aktueller Wert"+
+                            (speed>=5?"":"\nAb 5 km/h auch in l/100 km."));
+                }else DriveUi.updateText(hint,"Warte auf OBD-Daten für dieses Fahrzeug.");
+                card.postDelayed(this,1000);
+            }
+        };
+        card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            @Override public void onViewAttachedToWindow(View v){v.post(refresh);}
+            @Override public void onViewDetachedFromWindow(View v){v.removeCallbacks(refresh);}
+        });
+    }
+
     static void comparison(DriveUi ui,LinearLayout box,ObdFuel.Comparison c){
         ui.add(box,ui.text("Je Quelle zählen nur Abschnitte mit Messwerten. Unterschiedliche Strecken können den Schnitt verändern.",14,MUTED));
         for(int i=0;i<ObdFuel.COUNT;i++){
@@ -102,6 +149,8 @@ final class Taxometer {
             if(o.totalMeters>0)ui.action(usage,"Welche Strecken zählen?",BLUE,()->coverage(o));
             ui.action(usage,"Verbrauch vergleichen",BLUE,()->{
                 LinearLayout details=ui.column();
+                liveComparison(details);
+                ui.add(details,ui.title("Abgeschlossene Fahrten",18,BLUE));
                 comparison(ui,details,o.comparison);
                 row(details,"Volltankungen",rate(c.bookRate),TEXT);
                 row(details,"Deine Angabe",rate(c.manualRate),MUTED);

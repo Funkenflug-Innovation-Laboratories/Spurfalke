@@ -17,6 +17,15 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=33)
 public class TaxometerTest {
+    @Test public void liveComparisonDistinguishesZeroMissingAndCalculatedRates(){
+        assertEquals("–",Taxometer.liveRate(0,Double.NaN,60));
+        assertEquals("0,00 l/h",Taxometer.liveRate(0,0,0));
+        assertEquals("≈ 2,50 l/h",Taxometer.liveRate(1,2.5,Double.NaN));
+        assertEquals("≈ 2,50 l/h",Taxometer.liveRate(2,2.5,4));
+        assertEquals("2,50 l/h\n5,00 l/100 km",Taxometer.liveRate(0,2.5,50));
+        assertEquals("≈ 2,50 l/h\n≈ 5,00 l/100 km",Taxometer.liveRate(3,2.5,50));
+    }
+
     @Test public void actualFuelAndIntervalCosts()throws Exception{
         try(Store db=new Store(RuntimeEnvironment.getApplication())){
             db.calibrate(140000);

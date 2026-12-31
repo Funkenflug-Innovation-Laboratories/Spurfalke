@@ -143,9 +143,17 @@ public final class ObdCodec {
     }
 
     public static Set<Integer> supported(String response,int base){
-        Set<Integer> set=new HashSet<>();
+        Set<Integer> page=supportPage(response,base);
+        return page==null?new HashSet<>():page;
+    }
+
+    // A valid all-zero final bitmap ends discovery. NO DATA or a truncated
+    // bitmap means the advertised page is still outstanding.
+    static Set<Integer> supportPage(String response,int base){
+        Set<Integer> set=null;
         for(String hex:payloads(response,base)){
             if(hex.length()!=8)continue;
+            if(set==null)set=new HashSet<>();
             long v=Long.parseLong(hex,16);
             for(int i=1;i<=32;i++)if((v&(1L<<(32-i)))!=0)set.add(base+i);
         }
@@ -160,9 +168,14 @@ public final class ObdCodec {
     // standard scale. Unknown or conflicting advertised ranges are not zero.
     static final class Ranges {
         private int oxygen,pressure,air;
-        Ranges(Set<Integer> supported){
-            if(supported!=null && supported.contains(0x4F))oxygen=pressure=-1;
-            if(supported!=null && supported.contains(0x50))air=-1;
+        void require(int pid){
+            if(pid==0x4F)oxygen=pressure=-1;
+            if(pid==0x50)air=-1;
+        }
+        static int scalePid(int pid){
+            if(pid==0x10)return 0x50;
+            if(pid==0x0B || pid==0x44 || pid>=0x24 && pid<=0x2B || pid>=0x34 && pid<=0x3B)return 0x4F;
+            return 0;
         }
         boolean accept(int pid,List<String> data){
             if(data.isEmpty())return false;
@@ -182,12 +195,12 @@ public final class ObdCodec {
         double decode(List<String> data,int pid){
             double standard=decodePayloads(data,pid);
             if(!Double.isFinite(standard))return Double.NaN;
-            if(pid>=0x24 && pid<=0x2B || pid>=0x34 && pid<=0x3B || pid==0x44){
-                if(oxygen<0)return Double.NaN;
-                if(oxygen>0)return standard*32768*oxygen/65535.0;
-            }else if(pid==0x0B){
+            if(pid==0x0B){
                 if(pressure<0)return Double.NaN;
                 if(pressure>0)return standard*pressure*10/255.0;
+            }else if(scalePid(pid)==0x4F){
+                if(oxygen<0)return Double.NaN;
+                if(oxygen>0)return standard*32768*oxygen/65535.0;
             }else if(pid==0x10){
                 if(air<0)return Double.NaN;
                 if(air>0)return standard*100*air*10/65535.0;
