@@ -580,7 +580,7 @@ final class JournalUITests: XCTestCase {
             app.buttons["action-Gefahr"].tap()
             let nearby = app.descendants(matching: .any)["mark-nearby"].firstMatch
             XCTAssertTrue(nearby.waitForExistence(timeout: 5), app.debugDescription)
-            XCTAssertTrue(nearby.label.contains("Gefahr-Markierung"))
+            XCTAssertTrue(nearby.label.contains("Gefahr-Markierung"), nearby.debugDescription)
             snapshot("CAR Offline-Cockpit")
         }
         tab("Karte")

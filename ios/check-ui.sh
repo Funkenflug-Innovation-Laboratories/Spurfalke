@@ -12,10 +12,12 @@ mkdir -p "$out"
 source ios/temporary-iphone.sh
 create_test_iphone "UI $edition"
 device=$test_device
-xcrun simctl bootstatus "$device" -b
+# Start iOS while Xcode builds. Wait for the home screen before installing.
+xcrun simctl boot "$device"
 args=(-project ios/Spurfalke.xcodeproj -scheme Spurfalke -destination "id=$device"
       -derivedDataPath "$out" -parallel-testing-enabled NO)
-xcodebuild -quiet "${args[@]}" build-for-testing
+xcodebuild -quiet "${args[@]}" COPY_PHASE_STRIP=NO build-for-testing
+xcrun simctl bootstatus "$device" -b
 app="$out/Build/Products/Debug-iphonesimulator/$target.app"
 test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$bundle"
 xcrun simctl install "$device" "$app"

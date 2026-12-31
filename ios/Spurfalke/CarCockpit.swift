@@ -405,6 +405,8 @@ private struct CarDashboard: View {
                 if let warning = markers.nearby(speed.position, now: context.date) {
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline.bold()).foregroundStyle(CarStyle.amber)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(warning))
                         .accessibilityIdentifier("mark-nearby")
                 } else if let due = book.data.reminders?.first(where: { $0.due(at: context.date, odometer: Tank.number(odometer)) }) {
                     Label("Fällig · " + due.kind, systemImage: "wrench.fill")
