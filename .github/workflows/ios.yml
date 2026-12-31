@@ -18,7 +18,11 @@ jobs:
       - run: xcodebuild -version
       - run: DEVELOPER_DIR="$(xcode-select -p)" bash ios/check-car.sh --device-only
   simulator:
-    name: CAR · iPhone-Bedienungstests
+    name: CAR · iPhone · ${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [Fahrten, Tankbuch]
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -27,3 +31,5 @@ jobs:
           persist-credentials: false
       - run: xcodebuild -version
       - run: DEVELOPER_DIR="$(xcode-select -p)" bash ios/check-ui.sh CAR
+        env:
+          SF_UI_SUITE: ${{ matrix.suite }}

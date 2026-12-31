@@ -536,7 +536,9 @@ final class JournalUITests: XCTestCase {
     func testInterruptedTrip() {
         if car {
             app.terminate()
-            app.launchArguments += ["-saveSensors", "YES"]
+            // Reuse a clean vehicle journal across the three launches in this test.
+            // An earlier aborted drive in a different test must not count as a recovery here.
+            app.launchArguments += ["-saveSensors", "YES", "-activeCar", UUID().uuidString]
             app.launch()
         }
         startTrip()
@@ -792,6 +794,16 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(gone(place))
     }
 
+    // SwiftUI creates rows lazily. The height of the GPX section and number of
+    // saved places determine how many rows are visible on a particular iPhone.
+    private func revealNavigationRow(_ element: XCUIElement, towardTop: Bool = false) {
+        for _ in 0..<4 {
+            if element.exists && element.isHittable { return }
+            if towardTop { app.swipeDown() } else { app.swipeUp() }
+        }
+        XCTAssertTrue(element.waitForExistence(timeout: 4) && element.isHittable, app.debugDescription)
+    }
+
     func testMapControls() {
         if car {
             tab("Einstellungen")
@@ -810,20 +822,18 @@ final class JournalUITests: XCTestCase {
             XCTAssertTrue(app.buttons["nav-map-pick"].waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["nav-save-current"].exists)
             let gpx = app.buttons["nav-import-gpx"].firstMatch
-            if !gpx.exists || !gpx.isHittable { app.swipeUp() }
-            XCTAssertTrue(gpx.waitForExistence(timeout: 5), app.debugDescription)
+            revealNavigationRow(gpx)
             XCTAssertTrue(gpx.isEnabled)
-            XCTAssertTrue(assist.waitForExistence(timeout: 5), app.debugDescription)
+            revealNavigationRow(assist)
             XCTAssertEqual(assist.value as? String, "0")
-            if !assist.isHittable { app.swipeUp() }
             assist.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
             XCTAssertEqual(assist.value as? String, "1")
             let laneData = app.staticTexts["nav-lane-data"].firstMatch
-            if !laneData.exists || !laneData.isHittable { app.swipeUp() }
+            revealNavigationRow(laneData)
             let indexReady = NSPredicate(format: "label CONTAINS %@", "Österreich · Spuren und Ausfahrten")
             let loaded = XCTNSPredicateExpectation(predicate: indexReady, object: laneData)
             XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 10), .completed, app.debugDescription)
-            if !address.isHittable { app.swipeDown() }
+            revealNavigationRow(address, towardTop: true)
             address.tap()
             address.typeText("Graz Hauptplatz 1")
             app.buttons["Ziel suchen"].tap()

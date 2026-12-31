@@ -17,6 +17,15 @@ xcrun simctl boot "$device"
 args=(-project ios/Spurfalke.xcodeproj -scheme Spurfalke -destination "id=$device"
       -derivedDataPath "$out" -parallel-testing-enabled NO)
 xcodebuild -quiet "${args[@]}" COPY_PHASE_STRIP=NO build-for-testing
+# In CI, fuel and profile changes run in a separate simulator. A local run
+# exercises all five cases, including the transitions between them.
+expected=5
+case "${SF_UI_SUITE:-all}" in
+    all) ;;
+    Fahrten) args+=(-skip-testing:SpurfalkeUITests/JournalUITests/testTankbuch); expected=4 ;;
+    Tankbuch) args+=(-only-testing:SpurfalkeUITests/JournalUITests/testTankbuch); expected=1 ;;
+    *) echo "Unbekannte Testsuite" >&2; exit 2 ;;
+esac
 xcrun simctl bootstatus "$device" -b
 app="$out/Build/Products/Debug-iphonesimulator/$target.app"
 test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$bundle"
@@ -31,5 +40,5 @@ xcodebuild "${args[@]}" test-without-building | tee "$out/ui.log" | while IFS= r
         *SF-GPS-RESUME*) xcrun simctl location "$device" start --speed=12 --interval=1 47.1000,15.4200 47.2000,15.4200 ;;
     esac
 done
-grep -Eq 'Executed 5 tests, with 0 (unexpected )?failures' "$out/ui.log"
+grep -Eq "Executed $expected tests?, with 0 (unexpected )?failures" "$out/ui.log"
 if grep -E 'Test Case .* skipped ' "$out/ui.log"; then exit 1; fi

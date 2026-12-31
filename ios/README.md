@@ -30,6 +30,8 @@ bash ios/check-car.sh
 
 Der Lauf führt die Swift-Pakettests aus, baut die arm64-App in der Konfiguration Release und vergleicht Versionsnummer, Kennung, Berechtigungsangaben und gebündelte Daten mit den erwarteten Werten. Danach laufen fünf Bedienungstests mit simulierten Fahrten auf einem vorübergehend angelegten iPhone. `bash ios/check-car.sh --device-only` lässt die Bedienungstests aus. `bash ios/check-ui.sh CAR` startet sie separat.
 
+In GitHub Actions laufen die vier Tests zu Fahrten, Karten und großer Schrift auf einem eigenen Simulator. Der Tankbuchtest beginnt auf einem zweiten iPhone mit einem leeren Fahrzeugprofil. Beide Läufe müssen die erwartete Anzahl an Tests ohne Fehler und ohne übersprungene Tests abschließen.
+
 ## Unterschiede zur Android-Version
 
 - Die Offline-Karte und die Adresssuche verwenden lokale Österreich-Daten. Für die Berechnung einer Straßenroute benötigt Apple Karten eine Verbindung. BRouter und der Import vollständiger Offline-Karten fehlen.
