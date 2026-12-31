@@ -189,7 +189,7 @@ private struct CarDashboard: View {
         self.adapter = adapter
     }
 
-    var body: some View {
+    private var tabs: some View {
         TabView(selection: $selection) {
             drive.tabItem { Label("Fahren", systemImage: "car.fill") }.tag(0)
             JournalView(book: book, driving: speed.active, fuel: true)
@@ -219,6 +219,10 @@ private struct CarDashboard: View {
             }
         }
         .task(id: lambdaVersion) { await book.prepareLambda(version: lambdaVersion) }
+    }
+
+    private var drivingTabs: some View {
+        tabs
         .onChange(of: pollExtras, initial: true) { _, value in adapter.pollExtras = value }
         .onChange(of: assist, initial: true) { _, value in nav.assist = value }
         .onChange(of: voice, initial: true) { _, value in nav.voice = value }
@@ -235,14 +239,7 @@ private struct CarDashboard: View {
             speed.guided = value
             if value, let point = speed.position { nav.update(point) }
         }
-        .onChange(of: phase) { _, new in
-            if new == .background {
-                nav.discardEstimate()
-                if !speed.backgroundDrive { stop() }
-                adapter.suspend()
-            }
-            if new == .active && (book.unsaved || !book.loaded) { book.retry() }
-        }
+        .onChange(of: phase) { _, new in updatePhase(new) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
             if book.unsaved || !book.loaded { book.retry() }
             book.retryMissingSamples()
@@ -254,6 +251,19 @@ private struct CarDashboard: View {
                 if phase == .active { adapter.update(gps: false, recording: false, guided: false, fix: nil) }
             }
         }
+    }
+
+    private func updatePhase(_ new: ScenePhase) {
+        if new == .background {
+            nav.discardEstimate()
+            if !speed.backgroundDrive { stop() }
+            adapter.suspend()
+        }
+        if new == .active && (book.unsaved || !book.loaded) { book.retry() }
+    }
+
+    var body: some View {
+        drivingTabs
         .sheet(item: $sheet) { action in
             if action == .trips {
                 JournalView(book: book, driving: speed.active).presentationDragIndicator(.visible)
@@ -592,6 +602,15 @@ private struct CarMetrics: View {
     private var tankSettings = TankSettings()
     let accent: Color
     let stacked: Bool
+
+    init(speed: Speed, values: [Int: Double], costs: CarCosts, journal: Journal, accent: Color, stacked: Bool) {
+        self.speed = speed
+        self.values = values
+        self.costs = costs
+        self.journal = journal
+        self.accent = accent
+        self.stacked = stacked
+    }
     @AppStorage("metricTop") private var top = Metric.distance
     @AppStorage("metricBottom") private var bottom = Metric.duration
     @AppStorage("reverse") private var reverse = false

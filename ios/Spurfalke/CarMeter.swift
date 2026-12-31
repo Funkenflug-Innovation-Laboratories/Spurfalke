@@ -56,6 +56,11 @@ struct CarTankSummary: View {
     @EnvironmentObject private var adapter: CarAdapter
     private var settings = TankSettings()
     private var costs = CostSettings()
+
+    init(book: Logbook) {
+        self.book = book
+    }
+
     var body: some View {
         let rate = costs.calculate(book).rate
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -79,6 +84,13 @@ struct CarMeter: View {
     private var settings = CostSettings()
     @State private var edit = false
     @AppStorage("name") private var name = ""
+
+    init(book: Logbook, speed: Speed, adapter: CarAdapter) {
+        self.book = book
+        self.speed = speed
+        self.adapter = adapter
+    }
+
     var body: some View {
         let c = settings.calculate(book)
         let trip = speed.current ?? book.data.trips.first(where: { $0.metres > 0 })
@@ -172,10 +184,16 @@ struct CarMeter: View {
 }
 
 private struct CostEditor: View {
-    @State var draft: CostInputs
+    @State private var draft: CostInputs
     let estimate: Double?
     @Environment(\.dismiss) private var dismiss
     private var settings = CostSettings()
+
+    init(draft: CostInputs, estimate: Double?) {
+        _draft = State(initialValue: draft)
+        self.estimate = estimate
+    }
+
     private func fields(_ keys: [CostField]) -> some View {
         ForEach(keys, id: \.self) { key in
             VStack(alignment: .leading) {
