@@ -22,7 +22,7 @@ final class DawarichSettings {
 
     void show() {
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Verbindung", -3688961);
+        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Verbindung", DriveUi.VIOLET);
         final android.widget.EditText editTextField = this.ui.field(linearLayoutCard, "Serveradresse", "https://dawarich.example.at", this.store.get("dawarich_url", ""), 17);
         final android.widget.EditText editTextField2 = this.ui.field(linearLayoutCard, "API-Schlüssel", "Leer lassen, um den gespeicherten Schlüssel zu behalten", "", 129);
         SecretField.attach(ui,editTextField2,activity.getWindow(),
@@ -37,20 +37,20 @@ final class DawarichSettings {
             initial.setChecked(true);
             ui.add(linearLayoutCard,initial);
         }
-        this.ui.action(linearLayoutCard, "Dawarich speichern", -3688961, new Runnable() { // from class: DawarichSettings$$ExternalSyntheticLambda0
+        this.ui.action(linearLayoutCard, "Dawarich speichern", DriveUi.VIOLET, new Runnable() { // from class: DawarichSettings$$ExternalSyntheticLambda0
             @Override // Runnable
             public final void run() {
                 m2lambda$show$0$atmlautnermorlidriveDawarichSettings(editTextField, editTextField2, firstSetup && initial.isChecked());
             }
         });
         ServiceCheck.add(activity,ui,linearLayoutCard,store,secrets,false);
-        this.ui.action(linearLayoutCard, "API-Schlüssel entfernen", -13181, new Runnable() { // from class: DawarichSettings$$ExternalSyntheticLambda1
+        this.ui.action(linearLayoutCard, "API-Schlüssel entfernen", DriveUi.AMBER, new Runnable() { // from class: DawarichSettings$$ExternalSyntheticLambda1
             @Override // Runnable
             public final void run() {
                 m3lambda$show$1$atmlautnermorlidriveDawarichSettings(editTextField2);
             }
         });
-        android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Fahrzeug-Kennungen in Dawarich", -8141313);
+        android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Fahrzeug-Kennungen in Dawarich", DriveUi.ACCENT);
         org.json.JSONArray jSONArrayVehicles = this.store.vehicles();
         String str = this.store.get("tracker_device", "");
         for (int i = 0; i < jSONArrayVehicles.length(); i++) {
@@ -62,11 +62,11 @@ final class DawarichSettings {
             if (strOptString.isEmpty()) {
                 strOptString = "Erstes Fahrzeug";
             }
-            android.widget.TextView textViewText = driveUi.text(sb.append(strOptString).append("\n").append(strTrackerId).toString(), 15, -4996399);
+            android.widget.TextView textViewText = driveUi.text(sb.append(strOptString).append("\n").append(strTrackerId).toString(), 15, DriveUi.MUTED);
             textViewText.setTextIsSelectable(true);
             this.ui.add(linearLayoutCard2, textViewText);
         }
-        android.widget.LinearLayout linearLayoutCard3 = this.ui.card(linearLayoutColumn, "GPS-Punkte übertragen", -8141313);
+        android.widget.LinearLayout linearLayoutCard3 = this.ui.card(linearLayoutColumn, "GPS-Punkte übertragen", DriveUi.ACCENT);
         android.widget.CheckBox auto=new android.widget.CheckBox(activity);
         auto.setText("Automatisch an Dawarich senden");
         auto.setTextColor(DriveUi.TEXT);
@@ -87,10 +87,10 @@ final class DawarichSettings {
                 }).show();
         });
         DriveUi driveUi2 = this.ui;
-        driveUi2.add(linearLayoutCard3, driveUi2.text("Manuell bis zu 100 Punkte je Aufruf. Automatisch wird die ganze Warteschlange abgearbeitet. Übertrage jede Fahrt nur von einem Gerät.", 15, -4996399));
-        final android.widget.TextView textViewText2 = this.ui.text(SYNCING.get() ? "Übertragung läuft …" : "", 15, -4996399);
+        driveUi2.add(linearLayoutCard3, driveUi2.text("Manuell bis zu 100 Punkte je Aufruf. Automatisch wird die ganze Warteschlange abgearbeitet. Übertrage jede Fahrt nur von einem Gerät.", 15, DriveUi.MUTED));
+        final android.widget.TextView textViewText2 = this.ui.text(SYNCING.get() ? "Übertragung läuft …" : "", 15, DriveUi.MUTED);
         this.ui.add(linearLayoutCard3, textViewText2);
-        this.ui.action(linearLayoutCard3, "Mit gespeicherter Verbindung senden", -8141313, new Runnable() { // from class: DawarichSettings$$ExternalSyntheticLambda2
+        this.ui.action(linearLayoutCard3, "Mit gespeicherter Verbindung senden", DriveUi.ACCENT, new Runnable() { // from class: DawarichSettings$$ExternalSyntheticLambda2
             @Override // Runnable
             public final void run() {
                 m4lambda$show$2$atmlautnermorlidriveDawarichSettings(textViewText2);

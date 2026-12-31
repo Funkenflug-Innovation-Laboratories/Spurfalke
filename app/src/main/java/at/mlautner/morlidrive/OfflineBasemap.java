@@ -5,15 +5,39 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.function.Consumer;
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory;
+import org.mapsforge.map.android.rendertheme.AssetsRenderTheme;
 import org.mapsforge.map.android.util.AndroidUtil;
 import org.mapsforge.map.android.view.MapView;
 import org.mapsforge.map.datastore.MultiMapDataStore;
 import org.mapsforge.map.reader.MapFile;
+import org.mapsforge.map.rendertheme.XmlRenderTheme;
 import org.mapsforge.map.rendertheme.internal.MapsforgeThemes;
 
 /** Each screen owns its renderer and readers. All use the same local map packs. */
 final class OfflineBasemap {
     private static boolean initialized;
+
+    enum Style {
+        // Mapsforge skips the clear of recycled tiles if this matches the XML map-background.
+        DAY(0xfff3f2ee, "day.xml"), NIGHT(0xff19191c, "night.xml"), DETAIL(0xffeeeeef, null);
+        final int background;
+        final String asset;
+
+        Style(int background, String asset) {
+            this.background = background;
+            this.asset = asset;
+        }
+
+        XmlRenderTheme theme(android.content.Context context) {
+            return asset == null ? MapsforgeThemes.DEFAULT :
+                    new AssetsRenderTheme(context.getAssets(), "", asset);
+        }
+
+        static Style forMode(android.content.Context context, boolean night) {
+            if (night) return NIGHT;
+            return MapScene.settings(context).getBoolean("detailedDay", false) ? DETAIL : DAY;
+        }
+    }
 
     static synchronized MapView create(Activity activity) {
         if (!initialized) {
@@ -22,7 +46,7 @@ final class OfflineBasemap {
         }
         MapView map = new MapView(activity);
         map.setBuiltInZoomControls(false);
-        map.getModel().displayModel.setBackgroundColor(MapScene.initialNight(activity) ? 0xff091b34 : 0xffeeeeef);
+        map.getModel().displayModel.setBackgroundColor(Style.forMode(activity, MapScene.initialNight(activity)).background);
         return map;
     }
 
@@ -54,9 +78,7 @@ final class OfflineBasemap {
         }
         if (count > 0) {
             AheadTiles ahead=new AheadTiles(map,maps);
-            ahead.setXmlRenderTheme(MapScene.initialNight(map.getContext())
-                ? new org.mapsforge.map.android.rendertheme.AssetsRenderTheme(map.getResources().getAssets(),"","night.xml")
-                : MapsforgeThemes.DEFAULT);
+            ahead.setXmlRenderTheme(Style.forMode(map.getContext(),MapScene.initialNight(map.getContext())).theme(map.getContext()));
             map.getLayerManager().getLayers().add(ahead);
         } else maps.close();
         return count;

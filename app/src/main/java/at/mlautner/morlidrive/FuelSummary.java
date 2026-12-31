@@ -26,24 +26,38 @@ final class FuelSummary {
     }
     void header(LinearLayout box){
         ObdFuel.prepare(a,db,box,module::open);
-        LinearLayout card=ui.card(box,db.vehicle().optString("name")+"  ·  "+prices.label(),GREEN);
-        ui.add(card,ui.title("Ø  "+prices.all.display(),28,TEXT));
-        ui.add(card,ui.text(prices.all.summary(),15,MUTED));
-        ui.add(card,ui.text("30 Tage  "+prices.month.display()+"     365 Tage  "+prices.year.display(),14,BLUE));
+        String vehicleName=db.vehicle().optString("name");
+        LinearLayout card=ui.card(box,vehicleName+(prices.type==0?"":"  ·  "+prices.label()),TEXT);
+        if(prices.all.count>0){
+            ui.add(card,ui.title("Ø  "+prices.all.display(),30,ACCENT));
+            ui.add(card,ui.text(prices.all.summary(),15,MUTED));
+            LinearLayout periods=ui.row();
+            periods.setDividerDrawable(ui.divider());
+            periods.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+            period(periods,"30 Tage",prices.month.display());
+            period(periods,"365 Tage",prices.year.display());
+            ui.add(card,periods);
+        }
         if(costs.litres100>0){
             String price=Double.isFinite(costs.fuel)?"  ·  "+CarCosts.euros(costs.fuel*100,2)+" / 100 km":"";
             ui.add(card,ui.title(Logbook.fmt("Ø %.2f l/100 km",costs.litres100)+price,17,TEXT));
             ui.add(card,ui.text("Verbrauch · "+costs.source(),14,MUTED));
         }else{
-            ui.add(card,ui.text("Für die Spritkosten fehlt der Verbrauch. Zwei Volltankungen mit Kilometerstand liefern den Durchschnitt.",14,AMBER));
-            ui.action(card,"Verbrauch im Taxometer eintragen",AMBER,()->new Taxometer(a,db).settings());
+            ui.add(card,ui.text("Nach zwei Volltankungen mit Kilometerstand siehst du hier deinen Durchschnittsverbrauch.",15,MUTED));
+            ui.rowAction(card,"Verbrauch im Taxometer eintragen",R.drawable.ic_taxometer,()->new Taxometer(a,db).settings());
         }
-        ui.action(card,"Paperless sortieren",GREEN,()->show(prices.type,0));
         if(prices.type!=0 && prices.stamp>0 && System.currentTimeMillis()-prices.stamp>6*3600000L){
             TextView status=ui.text("Aktualisiere Spritpreise …",14,MUTED);
             ui.add(card,status);
             status.post(()->{if(status.isAttachedToWindow())refresh(null,status);});
         }
+    }
+    private void period(LinearLayout parent,String name,String value){
+        LinearLayout column=ui.column();
+        if(parent.getChildCount()>0)column.setPadding(ui.dp(14),0,0,0);
+        column.addView(ui.text(name,14,MUTED),-1,-2);
+        column.addView(ui.title(value,17,TEXT),-1,-2);
+        parent.addView(column,new LinearLayout.LayoutParams(0,-2,1));
     }
     void show(int group,int offset){
         if(!current())return;

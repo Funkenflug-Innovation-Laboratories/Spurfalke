@@ -9,10 +9,9 @@ import android.view.*;
 import android.widget.*;
 import org.mapsforge.core.model.Rotation;
 import org.mapsforge.core.model.LatLong;
-import org.mapsforge.map.android.rendertheme.AssetsRenderTheme;
 import org.mapsforge.map.android.view.MapView;
 import org.mapsforge.map.layer.renderer.TileRendererLayer;
-import org.mapsforge.map.rendertheme.internal.MapsforgeThemes;
+import at.mlautner.morlidrive.OfflineBasemap.Style;
 
 final class MapScene extends FrameLayout implements SensorEventListener {
     private final MapView map;
@@ -307,7 +306,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         if(touching && tracking)catchUp=true;
         if(buildings!=null){
             long gen=++roadGeneration;
-            buildings.minimal=dark && options.getBoolean("simpleNight",false);
+            buildings.minimal=style==Style.NIGHT && options.getBoolean("simpleNight",false);
             boolean showName=options.getBoolean("roads",true) && !buildings.minimal;
             if((showName || g!=null && options.getBoolean("voice",true)) && fix.accuracy<=25){
                 LatLong next=g!=null && g.gap<35?RoadNames.after(route,g.next):null;
@@ -368,7 +367,8 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         arrow.course(arrowCourse);
         if(rotation!=angle%360){rotation=angle%360;rotateMap();}
     }
-    private boolean dark, listening, tilted, selecting;
+    private Style style;
+    private boolean listening, tilted, selecting;
     void picking(boolean value){
         if(returnToGps!=null)removeCallbacks(returnToGps);
         selecting=value;
@@ -423,6 +423,13 @@ final class MapScene extends FrameLayout implements SensorEventListener {
                 dialog.dismiss();
             }));
         }
+        CheckBox details=new CheckBox(context);
+        details.setText("Detaillierte Tageskarte mit allen Symbolen");
+        details.setTextColor(DriveUi.TEXT);
+        details.setMinHeight(ui.dp(48));
+        details.setChecked(p.getBoolean("detailedDay",false));
+        details.setOnCheckedChangeListener((button,checked)->p.edit().putBoolean("detailedDay",checked).apply());
+        ui.add(box,details);
         ui.action(box,"Neigung · "+p.getInt("angle",38)+"°",DriveUi.BLUE,()->{
             dialog.dismiss();
             new DriveDialog(context).setTitle("Kartenneigung").setItems(new String[]{"20°","30°","38°","45°"},
@@ -449,7 +456,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
                 return true;
             }
         });
-        dark=initialNight(getContext());
+        style=Style.forMode(getContext(),initialNight(getContext()));
         prefs=settings(getContext());
         compass=new MountCompass(getContext(),()->{
             if(tracking && !selecting && !touching && !Double.isFinite(override) && vehicle!=null)orient(true);
@@ -459,7 +466,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         if (map.getLayerManager().getLayers().size()>0) {
             renderer=(TileRendererLayer)map.getLayerManager().getLayers().get(0);
             buildings=new BuildingLayer(renderer.getMapDataStore());
-            buildings.dark=dark;
+            buildings.dark=style==Style.NIGHT;
             map.getLayerManager().getLayers().add(buildings);
         } else { renderer=null; buildings=null; }
         automatic=new MapZoom(map,renderer instanceof AheadTiles?(AheadTiles)renderer:null);
@@ -470,7 +477,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         addView(arrow,side,side);
         DriveUi ui=new DriveUi(getContext());
         street=ui.title("",14,DriveUi.TEXT);
-        street.setBackground(ui.panel(0xed102840,12,DriveUi.BORDER));
+        street.setBackground(ui.panel(DriveUi.OVERLAY,12,DriveUi.BORDER));
         street.setPadding(ui.dp(10),ui.dp(5),ui.dp(10),ui.dp(5));
         street.setMaxLines(2);street.setEllipsize(android.text.TextUtils.TruncateAt.END);
         street.setVisibility(GONE);
@@ -491,9 +498,13 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         if (buildings!=null) { buildings.raised=tilted; buildings.requestRedraw(); }
         requestLayout();
         int mode=prefs.getInt("mode",0);
-        if (mode!=0) setNight(mode==2);
-        else if (light!=null && isShown()) listening=sensors.registerListener(this,light,SensorManager.SENSOR_DELAY_NORMAL);
-        if (mode==0 && (light==null || (isShown() && !listening))) {
+        if (mode!=0) {
+            setNight(mode==2);
+            return;
+        }
+        if (light!=null && isShown()) listening=sensors.registerListener(this,light,SensorManager.SENSOR_DELAY_NORMAL);
+        if (listening) setNight(style==Style.NIGHT);
+        else if (light==null || isShown()) {
             int ui=getResources().getConfiguration().uiMode;
             setNight((ui & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES);
         }
@@ -566,6 +577,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     @Override public void onAccuracyChanged(Sensor sensor,int accuracy) {}
     @Override public void onSensorChanged(SensorEvent event) {
         if (!listening || event.values[0]<0) return;
+        boolean dark=style==Style.NIGHT;
         boolean next=MapMode.desired(dark,event.values[0]);
         if (next==dark) {
             pending=null;
@@ -579,22 +591,27 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private void setNight(boolean value) {
         if (prefs.getInt("mode",0)==0 && prefs.getBoolean("lastNight",false)!=value)
             prefs.edit().putBoolean("lastNight",value).apply();
-        if (renderer==null || dark==value) return;
+        Style next=Style.forMode(getContext(),value);
+        if (renderer==null) return;
+        if (style==next) {
+            map.animate().cancel();
+            map.setAlpha(1f);
+            return;
+        }
         map.animate().cancel();
         map.animate().alpha(.48f).setDuration(180).withEndAction(()->{
             if(!isAttachedToWindow()){map.setAlpha(1f);return;}
-            changeTheme(value);
+            changeTheme(next);
             map.animate().alpha(1f).setDuration(440).start();
         }).start();
     }
-    private void changeTheme(boolean value){
-        dark=value;
-        buildings.dark=dark;
+    private void changeTheme(Style next){
+        style=next;
+        buildings.dark=style==Style.NIGHT;
         // Force Mapsforge to paint the entire tile, including reused bitmap backgrounds.
-        map.getModel().displayModel.setBackgroundColor(dark ? 0xff091b34 : 0xffeeeeef);
+        map.getModel().displayModel.setBackgroundColor(style.background);
         org.mapsforge.map.rendertheme.rule.RenderThemeFuture previous=renderer.getRenderThemeFuture();
-        renderer.setXmlRenderTheme(dark ? new AssetsRenderTheme(getResources().getAssets(),"","night.xml")
-                : MapsforgeThemes.DEFAULT);
+        renderer.setXmlRenderTheme(style.theme(getContext()));
         renderer.getTileCache().purge();
         if (previous!=null) previous.decrementRefCount();
         renderer.requestRedraw();

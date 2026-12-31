@@ -51,8 +51,8 @@ final class DriveMap extends FrameLayout {
         scene.onRestoreFollow(()->{userZoom=true;setFollow(true);});
         DriveUi ui = new DriveUi(activity);
         TextView credit = ui.text("© OpenStreetMap-Mitwirkende · ODbL · Mapsforge",10,DriveUi.TEXT);
-        credit.setBackgroundColor(0xdd09121e);
-        credit.setPadding(ui.dp(6),ui.dp(2),ui.dp(6),ui.dp(2));
+        credit.setBackgroundColor(DriveUi.OVERLAY);
+        credit.setPadding(ui.dp(12),ui.dp(2),ui.dp(6),ui.dp(3));
         addView(credit,new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START));
         MapControls.Drag drag = new MapControls.Drag();
         vector.setOnTouchListener((v,e)->{

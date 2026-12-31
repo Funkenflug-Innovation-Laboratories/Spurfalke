@@ -24,9 +24,9 @@ final class CenterButton extends ImageButton {
         zero.setContentDescription("Kompass zentrieren · Fahrtrichtung oben");
         zero.setTooltipText("Kompass auf geradeaus ausrichten");
         zero.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x4476d5ff),ui.panel(0xf4122139,27,DriveUi.BORDER),null));
+                android.content.res.ColorStateList.valueOf(0x28ffffff),ui.panel(DriveUi.OVERLAY,27,DriveUi.BORDER),null));
         zero.setCompoundDrawablesWithIntrinsicBounds(0,R.drawable.ic_nav,0,0);
-        zero.setTextColor(0xff76d5ff);
+        zero.setTextColor(DriveUi.ACCENT);
         zero.setIncludeFontPadding(false);
         zero.setElevation(ui.dp(6));
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(ui.dp(54),ui.dp(54),Gravity.BOTTOM|Gravity.END);
@@ -74,9 +74,9 @@ final class CenterButton extends ImageButton {
         c.save();
         c.translate(getWidth()/2f, getHeight()/2f);
         ink.setStyle(Paint.Style.FILL);
-        ink.setColor(isPressed() ? 0xff155580 : 0xf4122139);
+        ink.setColor(isPressed() ? DriveUi.BORDER : DriveUi.OVERLAY);
         c.drawCircle(0, 0, r, ink);
-        ink.setColor(isSelected() ? 0xff76d5ff : 0xffffffff);
+        ink.setColor(isSelected() ? DriveUi.ACCENT : 0xffffffff);
         ink.setStrokeCap(Paint.Cap.ROUND);
         ink.setStrokeWidth(r * .10f);
         ink.setStyle(Paint.Style.STROKE);

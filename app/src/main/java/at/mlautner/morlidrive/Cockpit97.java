@@ -4,8 +4,13 @@ import android.app.AlertDialog;
 import java.util.*;
 
 final class Cockpit97 {
-    static final int[] colors={DriveUi.BLUE,DriveUi.GREEN,DriveUi.AMBER,DriveUi.VIOLET,0xfffc8cbb,0xff82e0d9};
-    static final String[] styles={"Ozean","Wald","Bernstein","Violett","Rosa","Türkis"};
+    // Keep saved vehicle indices stable. Only profiles without a selection use the new default.
+    static final int[] colors={0xff62dcff,0xff87dfb6,0xffffcc83,0xffc7b5ff,0xfffc8cbb,0xff82e0d9,DriveUi.ACCENT};
+    static final String[] styles={"Ozean","Wald","Bernstein","Violett","Rosa","Türkis","Minze · Standard"};
+    static int theme(Store db){
+        int index=idx(db,"theme",colors.length-1);
+        return index>=0 && index<colors.length?index:colors.length-1;
+    }
     static final String[] labels={"Fahrtstrecke","Fahrzeit","Kilometerstand","Restreichweite","Kühlmittel","Bordspannung","Drehzahl","Tankfüllstand","Momentanverbrauch","Ø Verbrauch","Warmlauf · Kühlmittel","Motoröltemperatur","Turbo · Ladedruck"};
     private static final int[] fields=Edition.BIKE?new int[]{0,1,2,3,7,9}:new int[]{0,1,2,3,4,5,6,7,8,9,10,11,12};
     private static int position(int value,int fallback){
@@ -20,7 +25,7 @@ final class Cockpit97 {
         DriveUi ui=new DriveUi(a);
         LinearLayout box=ui.column();
         AlertDialog dialog=new DriveDialog(a).setTitle("Cockpit · "+db.vehicle().optString("name")).setView(ui.scroll(box)).setNegativeButton("Zurück",null).create();
-        Spinner theme=spinner(a,box,"Akzentfarbe",styles,idx(db,"theme",0));
+        Spinner theme=spinner(a,box,"Akzentfarbe",styles,theme(db));
         String[] available=new String[fields.length];
         for(int i=0;i<fields.length;i++)available[i]=labels[fields[i]];
         Spinner first=spinner(a,box,"Anzeige oben",available,position(idx(db,"top",0),0));
@@ -99,7 +104,7 @@ final class Cockpit97 {
     }
     Cockpit97(Store db){
         this.db=db;top=fields[position(idx(db,"top",0),0)];bottom=fields[position(idx(db,"bottom",1),1)];
-        accent=colors[idx(db,"theme",0)];reverse=idx(db,"reverse",0)==1;
+        accent=colors[theme(db)];reverse=idx(db,"reverse",0)==1;
         recalc();
     }
     void recalc(){

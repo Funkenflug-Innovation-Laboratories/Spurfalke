@@ -84,27 +84,25 @@ final class FuelModule {
     void open() {
         deactivate();
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        new FuelSummary(activity,db,this).header(linearLayoutColumn);
-        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Tankbuch", -7872586);
+        FuelSummary summary=new FuelSummary(activity,db,this);
+        summary.header(linearLayoutColumn);
+        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Tankbuch", DriveUi.GREEN);
         if(VehicleDashboard.moving())
             ui.add(linearLayoutCard,ui.text("Während der Fahrt nur vom Beifahrersitz aus bedienen.",14,DriveUi.AMBER));
-        this.ui.action(linearLayoutCard, "Tankvorgang erfassen", -7872586, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda8
-            @Override // Runnable
-            public final void run() {
-                m12lambda$open$0$atmlautnermorlidriveFuelModule();
-            }
-        });
-        ui.action(linearLayoutCard,"Tankstand · "+new Cockpit97(db).fuel(ObdClient.latest)+"  ›",DriveUi.GREEN,
-            ()->Comfort.tank(activity,db,this::open));
-        this.ui.action(linearLayoutCard, "Paperless-Belege öffnen", -7872586, new FuelModule$$ExternalSyntheticLambda0(this));
-        tagHint(linearLayoutCard,true);
-        ui.action(linearLayoutCard,"Wartung und Abgleich",DriveUi.GREEN,()->PaperJob.menu(activity,db,this));
+        ui.primary(linearLayoutCard,"Tankvorgang erfassen",()->review(null));
+        ui.rowAction(linearLayoutCard,"Tankstand · "+new Cockpit97(db).fuel(ObdClient.latest),
+                R.drawable.ic_fuel,()->Comfort.tank(activity,db,this::open));
+        ui.rowAction(linearLayoutCard,"Wartung und Abgleich",R.drawable.ic_sliders,()->PaperJob.menu(activity,db,this));
+        android.widget.LinearLayout receipts=ui.card(linearLayoutColumn,"Paperless",DriveUi.TEXT);
+        ui.rowAction(receipts,"Paperless-Belege öffnen",R.drawable.ic_history,new FuelModule$$ExternalSyntheticLambda0(this));
+        ui.rowAction(receipts,"Paperless sortieren",R.drawable.ic_sliders,()->summary.show(FuelArchive.selection(db),0));
+        tagHint(receipts,true);
         Store store = this.db;
         org.json.JSONArray jSONArrayQuery = store.query("SELECT * FROM fuel WHERE vehicle_id=? ORDER BY time DESC,id DESC LIMIT 50", store.vehicleArg());
-        android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Letzte Tankvorgänge", -1051140);
+        android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Letzte Tankvorgänge", DriveUi.TEXT);
         if (jSONArrayQuery.length() == 0) {
             DriveUi driveUi = this.ui;
-            driveUi.add(linearLayoutCard2, driveUi.text("Noch keine Tankvorgänge erfasst.", 15, -4996399));
+            driveUi.add(linearLayoutCard2, driveUi.text("Noch keine Tankvorgänge erfasst.", 15, DriveUi.MUTED));
         }
         java.text.SimpleDateFormat simpleDateFormat = new java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMANY);
         for (int i = 0; i < jSONArrayQuery.length(); i += TEXT) {
@@ -113,26 +111,21 @@ final class FuelModule {
             String strOptString = jSONObjectOptJSONObject.optString("station", "");
             String str2 = simpleDateFormat.format(new java.util.Date(jSONObjectOptJSONObject.optLong("time"))) + (strOptString.isEmpty() ? "" : " · " + strOptString);
             DriveUi driveUi2 = this.ui;
-            driveUi2.add(linearLayoutCard2, driveUi2.title(str2, 16, -1051140));
+            driveUi2.add(linearLayoutCard2, driveUi2.title(str2, 16, DriveUi.TEXT));
             if (!jSONObjectOptJSONObject.optString("paperless", "").isEmpty()) {
                 str = " · Paperless";
             }
             DriveUi driveUi3 = this.ui;
             driveUi3.add(linearLayoutCard2, driveUi3.text(Logbook.fmt("%.2f l  ·  %.3f €/l  ·  %.2f €%s",
                     jSONObjectOptJSONObject.optDouble("liters"),jSONObjectOptJSONObject.optDouble("price"),
-                    jSONObjectOptJSONObject.optDouble("total"),str), 15, -4996399));
+                    jSONObjectOptJSONObject.optDouble("total"),str), 15, DriveUi.MUTED));
         }
         this.activity.showFuel("Tanken", linearLayoutColumn, null);
     }
 
-    /* JADX INFO: renamed from: lambda$open$0$at-mlautner-morlidrive-FuelModule, reason: not valid java name */
-    /* synthetic */ void m12lambda$open$0$atmlautnermorlidriveFuelModule() {
-        review(null);
-    }
-
     void settings() {
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Paperless-ngx", -7872586);
+        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Paperless-ngx", DriveUi.GREEN);
         final String str = this.db.get("paperless_url", "");
         final android.widget.EditText editTextField = this.ui.field(linearLayoutCard, "Serveradresse", "https://paperless.example.at", str, 17);
         final android.widget.EditText editTextField2 = this.ui.field(linearLayoutCard, "API-Token", "Leer lassen, um den gespeicherten Token zu behalten", "", 129);
@@ -143,14 +136,14 @@ final class FuelModule {
         final android.widget.EditText editTextField3 = this.ui.field(linearLayoutCard, "Suchfilter", "tag:Tankbeleg", this.db.get("fuel_query", "tag:Tankbeleg"), TEXT);
         tagHint(linearLayoutCard,false);
         ui.add(linearLayoutCard,ui.text("Den Fahrzeug-Tag unter Tanken zuordnen. Bereits importierte Belege sind ausgeblendet.",14,DriveUi.MUTED));
-        this.ui.action(linearLayoutCard, "Paperless speichern", -7872586, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda13
+        this.ui.action(linearLayoutCard, "Paperless speichern", DriveUi.GREEN, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda13
             @Override // Runnable
             public final void run() {
                 m16lambda$settings$1$atmlautnermorlidriveFuelModule(editTextField, editTextField3, str, editTextField2);
             }
         });
         ServiceCheck.add(activity,ui,linearLayoutCard,db,secrets,true);
-        this.ui.action(linearLayoutCard, "API-Token entfernen", -13181, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda14
+        this.ui.action(linearLayoutCard, "API-Token entfernen", DriveUi.AMBER, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda14
             @Override // Runnable
             public final void run() {
                 m17lambda$settings$2$atmlautnermorlidriveFuelModule(editTextField2);
@@ -295,23 +288,23 @@ final class FuelModule {
 
     private void showInbox(org.json.JSONArray jSONArray, String str, boolean z) {
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Offene Belege", -7872586);
+        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Offene Belege", DriveUi.GREEN);
         DriveUi driveUi = this.ui;
         tagHint(linearLayoutCard,true);
-        driveUi.add(linearLayoutCard, driveUi.text(str, 15, -4996399));
-        this.ui.action(linearLayoutCard, "Belege aktualisieren", -7872586, new FuelModule$$ExternalSyntheticLambda0(this));
+        driveUi.add(linearLayoutCard, driveUi.text(str, 15, DriveUi.MUTED));
+        this.ui.action(linearLayoutCard, "Belege aktualisieren", DriveUi.GREEN, new FuelModule$$ExternalSyntheticLambda0(this));
         DriveUi driveUi2 = this.ui;
         MainActivity mainActivity = this.activity;
         java.util.Objects.requireNonNull(mainActivity);
-        driveUi2.action(linearLayoutCard, "Paperless-Einstellungen", -3688961, new FuelModule$$ExternalSyntheticLambda9(mainActivity));
+        driveUi2.action(linearLayoutCard, "Paperless-Einstellungen", DriveUi.VIOLET, new FuelModule$$ExternalSyntheticLambda9(mainActivity));
         if (jSONArray != null) {
             for (int i = 0; i < jSONArray.length(); i += TEXT) {
                 org.json.JSONObject jSONObjectOptJSONObject = jSONArray.optJSONObject(i);
                 final long jOptLong = jSONObjectOptJSONObject.optLong("id");
-                android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, jSONObjectOptJSONObject.optString("title", "Tankbeleg"), -1051140);
+                android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, jSONObjectOptJSONObject.optString("title", "Tankbeleg"), DriveUi.TEXT);
                 DriveUi driveUi3 = this.ui;
-                driveUi3.add(linearLayoutCard2, driveUi3.text(jSONObjectOptJSONObject.optString("created", "") + " · #" + jOptLong, 14, -4996399));
-                this.ui.action(linearLayoutCard2, "Beleg prüfen", -7872586, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda10
+                driveUi3.add(linearLayoutCard2, driveUi3.text(jSONObjectOptJSONObject.optString("created", "") + " · #" + jOptLong, 14, DriveUi.MUTED));
+                this.ui.action(linearLayoutCard2, "Beleg prüfen", DriveUi.GREEN, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda10
                     @Override // Runnable
                     public final void run() {
                         m18lambda$showInbox$6$atmlautnermorlidriveFuelModule(jOptLong);
@@ -321,7 +314,7 @@ final class FuelModule {
         }
         if (z) {
             DriveUi driveUi4 = this.ui;
-            driveUi4.add(linearLayoutColumn, driveUi4.text("Die ersten 200 Suchtreffer wurden durchsucht.", 14, -4996399));
+            driveUi4.add(linearLayoutColumn, driveUi4.text("Die ersten 200 Suchtreffer wurden durchsucht.", 14, DriveUi.MUTED));
         }
         this.activity.showFuel("Paperless-Belege", linearLayoutColumn, new FuelModule$$ExternalSyntheticLambda11(this));
     }
@@ -335,7 +328,7 @@ final class FuelModule {
             final String str = this.db.get("paperless_url", "");
             android.widget.LinearLayout linearLayoutColumn = this.ui.column();
             DriveUi driveUi = this.ui;
-            driveUi.add(linearLayoutColumn, driveUi.text("Beleg wird geladen …", 16, -4996399));
+            driveUi.add(linearLayoutColumn, driveUi.text("Beleg wird geladen …", 16, DriveUi.MUTED));
             this.activity.showFuel("Beleg prüfen", linearLayoutColumn, new FuelModule$$ExternalSyntheticLambda0(this));
             new Thread(new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda15
                 @Override // Runnable
@@ -450,22 +443,22 @@ final class FuelModule {
             }
             android.widget.LinearLayout linearLayoutColumn = this.ui.column();
             if (jSONObject != null) {
-                android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, jSONObject.optString("title", "Tankbeleg") + " · #" + string, -7872586);
+                android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, jSONObject.optString("title", "Tankbeleg") + " · #" + string, DriveUi.GREEN);
                 DriveUi driveUi = this.ui;
                 if (result.ambiguous || result.liters == null || result.price == null || result.mismatch()) {
                     str = "OCR-Angaben bitte ergänzen oder korrigieren.";
                 } else {
                     str = "OCR-Angaben bitte mit dem Beleg vergleichen.";
                 }
-                driveUi.add(linearLayoutCard, driveUi.text(str, 15, -4996399));
+                driveUi.add(linearLayoutCard, driveUi.text(str, 15, DriveUi.MUTED));
                 DriveUi driveUi2 = this.ui;
                 if (strOptString.isEmpty()) {
                     strOptString = "Noch kein OCR-Text verfügbar.";
                 }
-                final android.widget.TextView textViewText = driveUi2.text(strOptString, 14, -4996399);
+                final android.widget.TextView textViewText = driveUi2.text(strOptString, 14, DriveUi.MUTED);
                 textViewText.setTextIsSelectable(true);
                 textViewText.setVisibility(android.view.View.GONE);
-                this.ui.action(linearLayoutCard, "OCR-Originaltext ein- oder ausblenden", -7872586, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda1
+                this.ui.action(linearLayoutCard, "OCR-Originaltext ein- oder ausblenden", DriveUi.GREEN, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda1
                     @Override // Runnable
                     public final void run() {
                         android.widget.TextView textView = textViewText;
@@ -474,7 +467,7 @@ final class FuelModule {
                 });
                 this.ui.add(linearLayoutCard, textViewText);
             }
-            android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Tankdaten", -7872586);
+            android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "Tankdaten", DriveUi.GREEN);
             android.widget.Button grade=ui.button("Sorte  ·  "+(reviewKind==0?"Auswählen":FuelArchive.NAMES[reviewKind]),DriveUi.GREEN,false,()->{});
             grade.setOnClickListener(v->new DriveDialog(activity).setTitle("Kraftstoff").setItems(
                     java.util.Arrays.copyOfRange(FuelArchive.NAMES,3,jSONObject==null?9:8),(dialog,index)->{
@@ -495,7 +488,7 @@ final class FuelModule {
             final android.widget.EditText editTextField5 = this.ui.field(linearLayoutCard2, "Kilometerstand zum Tankzeitpunkt", "Optional", (jSONObject == null && this.db.calibrated()) ? format(Double.valueOf(this.db.odo()), TEXT) : "", DECIMAL);
             final android.widget.EditText editTextField6 = this.ui.field(linearLayoutCard2, "Tankstelle", "Optional", "", TEXT);
             if (this.db.calibrated()) {
-                this.ui.action(linearLayoutCard2, "Aktuellen GPS-Kilometerstand übernehmen", -8141313, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda2
+                this.ui.action(linearLayoutCard2, "Aktuellen GPS-Kilometerstand übernehmen", DriveUi.ACCENT, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda2
                     @Override // Runnable
                     public final void run() {
                         m13lambda$review$11$atmlautnermorlidriveFuelModule(editTextField5);
@@ -504,9 +497,9 @@ final class FuelModule {
             }
             final android.widget.CheckBox checkBox = new android.widget.CheckBox(this.activity);
             checkBox.setText("Vollgetankt");
-            checkBox.setTextColor(-1051140);
+            checkBox.setTextColor(DriveUi.TEXT);
             this.ui.add(linearLayoutCard2, checkBox);
-            final android.widget.TextView textViewTitle = this.ui.title("", 17, -7872586);
+            final android.widget.TextView textViewTitle = this.ui.title("", 17, DriveUi.GREEN);
             this.ui.add(linearLayoutCard2, textViewTitle);
             android.text.TextWatcher textWatcher = new android.text.TextWatcher() { // from class: FuelModule.1
                 @Override // android.text.TextWatcher
@@ -531,7 +524,7 @@ final class FuelModule {
             editTextField3.addTextChangedListener(textWatcher);
             editTextField4.addTextChangedListener(textWatcher);
             textWatcher.onTextChanged("", 0, 0, 0);
-            this.ui.action(linearLayoutCard2, "Tankvorgang speichern", -7872586, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda3
+            this.ui.action(linearLayoutCard2, "Tankvorgang speichern", DriveUi.GREEN, new Runnable() { // from class: FuelModule$$ExternalSyntheticLambda3
                 @Override // Runnable
                 public final void run() {
                     m15lambda$review$14$atmlautnermorlidriveFuelModule(editTextField2, editTextField3, editTextField5, editTextField4, editTextField, editTextField6, checkBox, string);

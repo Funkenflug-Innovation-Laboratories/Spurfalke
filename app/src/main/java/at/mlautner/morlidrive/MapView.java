@@ -202,9 +202,9 @@ final class MapView extends android.view.View {
         int i;
         int i2;
         super.onDraw(canvas);
-        canvas.drawColor(0xff102338);
+        canvas.drawColor(0xff151517);
         float density = getResources().getDisplayMetrics().density;
-        paint.setColor(0xff183149);
+        paint.setColor(0xff242427);
         paint.setStrokeWidth(density);
         float grid = 36*density;
         for (float x=0;x<getWidth();x+=grid) canvas.drawLine(x,0,x,getHeight(),paint);
@@ -267,18 +267,18 @@ final class MapView extends android.view.View {
         for (int i5 = 0; i5 < this.marks.length(); i5++) {
             org.json.JSONObject jSONObjectOptJSONObject = this.marks.optJSONObject(i5);
             String strOptString = jSONObjectOptJSONObject.optString("kind");
-            this.paint.setColor("Radar".equals(strOptString) ? -13181 : "Gefahr".equals(strOptString) ? -22619 : -7872586);
+            this.paint.setColor("Radar".equals(strOptString) ? DriveUi.AMBER : "Gefahr".equals(strOptString) ? DriveUi.RED : DriveUi.GREEN);
             canvas.drawCircle((float) (x(jSONObjectOptJSONObject.optDouble("lon")) - dX), (float) (y(jSONObjectOptJSONObject.optDouble("lat")) - dY), 6*density, this.paint);
         }
         TripEngine.Fix fix2 = this.fix;
         if (fix2 != null) {
             float fX2 = (float) (x(fix2.lon) - dX);
             float fY2 = (float) (y(this.fix.lat) - dY);
-            paint.setColor(0x4462dcff);
+            paint.setColor(0x3369eac2);
             canvas.drawCircle(fX2,fY2,23*density,paint);
             paint.setColor(0xffffffff);
             canvas.drawCircle(fX2,fY2,10*density,paint);
-            paint.setColor(0xff008eed);
+            paint.setColor(0xff008967);
             canvas.drawCircle(fX2,fY2,7*density,paint);
         }
         String str2 = this.pack.isFile() ? this.offlineCredit : "";
@@ -287,15 +287,15 @@ final class MapView extends android.view.View {
         }
         String str3 = str2;
         this.paint.setTextSize(11*density);
-        this.paint.setColor(-451930336);
+        this.paint.setColor(DriveUi.OVERLAY);
         canvas.drawRect(0.0f, getHeight() - 19*density, getWidth(), getHeight(), this.paint);
-        this.paint.setColor(-1051140);
+        this.paint.setColor(DriveUi.TEXT);
         if (str3.isEmpty()) {
             str3 = "Offline · Keine Rasterkarte";
         }
-        if (paint.measureText(str3)>getWidth()-16*density)
-            paint.setTextSize(paint.getTextSize()*Math.max(1,getWidth()-16*density)/paint.measureText(str3));
-        canvas.drawText(str3, 9*density, getHeight() - 5*density, this.paint);
+        if (paint.measureText(str3)>getWidth()-24*density)
+            paint.setTextSize(paint.getTextSize()*Math.max(1,getWidth()-24*density)/paint.measureText(str3));
+        canvas.drawText(str3, 12*density, getHeight() - 5*density, this.paint);
     }
 
     private boolean connected() {

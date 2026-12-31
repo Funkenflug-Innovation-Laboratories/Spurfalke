@@ -8,10 +8,10 @@ public final class MainActivity extends android.app.Activity {
         super.onRestoreInstanceState(state);
         sensorExport=state.getStringArray("sensorExport");
     }
-    private static final int BLUE = -8141313;
+    private static final int BLUE = DriveUi.ACCENT;
     private static final java.util.concurrent.atomic.AtomicBoolean IMPORTING_MAP = new java.util.concurrent.atomic.AtomicBoolean();
-    private static final int MUTED = -4996399;
-    private static final int TEXT = -1051140;
+    private static final int MUTED = DriveUi.MUTED;
+    private static final int TEXT = DriveUi.TEXT;
     private Runnable backAction;
     private android.widget.TextView clock,heat,fuelLevel,fuelRange;
     private Comfort comfort;
@@ -102,14 +102,11 @@ public final class MainActivity extends android.app.Activity {
         this.vehicle = new VehicleDashboard(this, this.store, new MainActivity$$ExternalSyntheticLambda21(this));
         this.kiosk = Boolean.parseBoolean(this.store.get("immersive", "true"));
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        linearLayoutColumn.setBackgroundColor(-15722720);
+        linearLayoutColumn.setBackgroundColor(DriveUi.BACKGROUND);
         android.widget.FrameLayout frameLayout = new android.widget.FrameLayout(this);
         this.pages = frameLayout;
         linearLayoutColumn.addView(frameLayout, new android.widget.LinearLayout.LayoutParams(-1, 0, 1.0f));
-        android.widget.LinearLayout linearLayoutRow = this.ui.row();
-        this.navigationBar = linearLayoutRow;
-        linearLayoutRow.setPadding(dp(9), dp(6), dp(9), dp(8));
-        this.navigationBar.setBackgroundColor(DriveUi.BACKGROUND);
+        this.navigationBar = this.ui.row();
         linearLayoutColumn.addView(this.navigationBar, new android.widget.LinearLayout.LayoutParams(-1, -2));
         setContentView(linearLayoutColumn);
         comfort=new Comfort(this,linearLayoutColumn);
@@ -207,9 +204,12 @@ public final class MainActivity extends android.app.Activity {
         }
         if(view!=drivePage || !driveShown){
             view.animate().cancel();
-            view.setAlpha(.65f);view.setTranslationY(dp(5));
-            view.animate().alpha(1).translationY(0).setDuration(235)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            view.setAlpha(1);view.setTranslationY(0);
+            if(pages.isLaidOut() && pages.isAttachedToWindow() && android.animation.ValueAnimator.areAnimatorsEnabled()){
+                view.setAlpha(.82f);view.setTranslationY(dp(4));
+                view.animate().alpha(1).translationY(0).setDuration(180)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            }
         }
         view.requestFocus();
         this.driveShown = view == this.drivePage;
@@ -224,9 +224,18 @@ public final class MainActivity extends android.app.Activity {
         this.backAction = runnable;
         this.navigationBar.setVisibility(area != MainActivity.Area.INTRO ? android.view.View.VISIBLE : android.view.View.GONE);
         this.navigationBar.removeAllViews();
-        if(compact)navigationBar.setPadding(dp(6),0,dp(6),0);
-        else navigationBar.setPadding(dp(9),dp(6),dp(9),dp(8));
-        add(this.navigationBar, this.ui.tab("Fahren", Edition.BIKE?R.drawable.ic_motorcycle:Edition.TRUCK?R.drawable.ic_lkw:R.drawable.ic_car, area == MainActivity.Area.DRIVE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda42
+        LinearLayout.LayoutParams dock=(LinearLayout.LayoutParams)navigationBar.getLayoutParams();
+        if(compact){
+            dock.setMargins(dp(6),0,dp(6),0);
+            navigationBar.setBackground(null);
+            navigationBar.setPadding(0,0,0,0);
+        }else{
+            dock.setMargins(dp(12),dp(5),dp(12),dp(10));
+            navigationBar.setBackground(ui.panel(DriveUi.SURFACE,32,DriveUi.BORDER));
+            navigationBar.setPadding(dp(2),dp(2),dp(2),dp(2));
+        }
+        navigationBar.setLayoutParams(dock);
+        add(this.navigationBar, this.ui.tab("Fahren", Edition.VEHICLE_ICON, area == MainActivity.Area.DRIVE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda42
             @Override // Runnable
             public final void run() {
                 m49lambda$show$0$atmlautnermorlidriveMainActivity();
@@ -296,29 +305,34 @@ public final class MainActivity extends android.app.Activity {
     }
 
     void showFuel(String str, android.widget.LinearLayout linearLayout, Runnable runnable) {
-        show(MainActivity.Area.FUEL, page(str, -7872586, linearLayout, runnable), runnable);
+        show(MainActivity.Area.FUEL, page(str, linearLayout, runnable), runnable);
     }
 
     void showSettings(String str, android.widget.LinearLayout linearLayout) {
-        show(MainActivity.Area.SETTINGS, page(str, -3688961, linearLayout, new MainActivity$$ExternalSyntheticLambda0(this)), new MainActivity$$ExternalSyntheticLambda0(this));
+        show(MainActivity.Area.SETTINGS, page(str, linearLayout, new MainActivity$$ExternalSyntheticLambda0(this)), new MainActivity$$ExternalSyntheticLambda0(this));
     }
 
     void openTaxometer(){
         Taxometer meter=new Taxometer(this,store);
-        show(Area.DRIVE,page("Taxometer",DriveUi.GREEN,meter.dashboard(),this::openDrive),this::openDrive);
+        show(Area.DRIVE,page("Taxometer",meter.dashboard(),this::openDrive),this::openDrive);
     }
 
-    private android.view.View page(String str, int i, android.widget.LinearLayout linearLayout, Runnable runnable) {
-        android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        android.widget.LinearLayout linearLayoutRow = this.ui.row();
-        linearLayoutRow.setPadding(dp(13), dp(6), dp(13), dp(2));
-        if (runnable != null) {
-            add(linearLayoutRow, this.ui.button("‹ Zurück", i, false, runnable), 85, 48, 0.0f);
+    private View page(String title, LinearLayout content, Runnable back) {
+        if (back == null) {
+            content.addView(ui.heading(title), 0, new LinearLayout.LayoutParams(-1,-2));
+            return ui.scroll(content);
         }
-        add(linearLayoutRow, this.ui.title(str, 24, i), 0, -2, 1.0f);
-        linearLayoutColumn.addView(linearLayoutRow, new android.widget.LinearLayout.LayoutParams(-1, -2));
-        linearLayoutColumn.addView(this.ui.scroll(linearLayout), new android.widget.LinearLayout.LayoutParams(-1, 0, 1.0f));
-        return linearLayoutColumn;
+        LinearLayout page = ui.column(), bar = ui.row();
+        bar.setPadding(dp(6),dp(2),dp(16),0);
+        Button previous = ui.link("‹ Zurück", back);
+        previous.setMaxLines(1);
+        bar.addView(previous,-2,-2);
+        TextView heading = ui.title(title,19,TEXT);
+        heading.setPadding(dp(8),0,0,0);
+        bar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        page.addView(bar,-1,-2);
+        page.addView(ui.scroll(content),new LinearLayout.LayoutParams(-1,0,1));
+        return page;
     }
 
     private final MapControls chrome = new MapControls();
@@ -357,22 +371,21 @@ public final class MainActivity extends android.app.Activity {
         boolean portrait = getResources().getConfiguration().orientation == 1;
         LinearLayout root = ui.column();
         root.setBackgroundColor(DriveUi.BACKGROUND);
-        root.setPadding(dp(6),0,dp(6),0);
+        int inset=dp(portrait?9:6);
+        root.setPadding(inset,0,inset,0);
         LinearLayout header = ui.row();
-        root.addView(header,-1,dp(52));
-        vehicleTitle = ui.title(vehicleCaption(),16,TEXT);
+        root.addView(header,-1,dp(portrait?60:52));
+        vehicleTitle = ui.title(vehicleCaption(),18,TEXT);
         vehicleTitle.setSingleLine();
         vehicleTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         vehicleTitle.setGravity(Gravity.CENTER_VERTICAL);
         vehicleTitle.setOnClickListener(v -> vehiclePicker());
         vehicleTitle.setContentDescription("Fahrzeugprofil wechseln");
-        android.graphics.drawable.Drawable car = getDrawable(Edition.BIKE?R.drawable.ic_motorcycle:Edition.TRUCK?R.drawable.ic_lkw:R.drawable.ic_car).mutate();
-        car.setTint(DriveUi.BLUE);
-        vehicleTitle.setCompoundDrawablesRelativeWithIntrinsicBounds(car,null,null,null);
-        vehicleTitle.setCompoundDrawablePadding(dp(7));
+        vehicleTitle.setCompoundDrawablesRelative(null,null,ui.icon(R.drawable.ic_down,15,DriveUi.MUTED),null);
+        vehicleTitle.setCompoundDrawablePadding(dp(4));
         LinearLayout identity=ui.column();
         identity.setGravity(Gravity.CENTER_VERTICAL);
-        identity.addView(vehicleTitle,-1,dp(26));
+        identity.addView(vehicleTitle,-2,dp(26));
         totalDistance=ui.title("",12,DriveUi.MUTED);
         totalDistance.setSingleLine();
         totalDistance.setOnClickListener(v->{if(safe())vehicleSettings();});
@@ -392,7 +405,8 @@ public final class MainActivity extends android.app.Activity {
         health.setContentDescription("Tankstand einstellen");
         health.setVisibility(View.GONE);
         add(header,health,getResources().getConfiguration().orientation==2?184:114,-1,0);
-        clock = label("",16,TEXT);
+        clock = ui.title("",17,TEXT);
+        clock.setGravity(Gravity.CENTER);
         LinearLayout device=ui.column();
         device.setGravity(Gravity.CENTER);
         device.addView(clock,-1,dp(24));
@@ -416,11 +430,7 @@ public final class MainActivity extends android.app.Activity {
         LinearLayout body = box(portrait);
         root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout panel = ui.column();
-        android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff17394b,0xff14263a,0xff111e30});
-        surface.setCornerRadius(dp(20));
-        panel.setBackground(surface);
+        panel.setBackground(ui.panel(DriveUi.SURFACE,22,0));
         LinearLayout metrics = portrait?ui.row():ui.column();
         panel.addView(metrics,-1,portrait ? dp(122) : -1);
         layout97=new Cockpit97(store);cockpitVehicle=store.activeVehicle();
@@ -437,31 +447,36 @@ public final class MainActivity extends android.app.Activity {
         LinearLayout readings=ui.column();
         if(portrait){
             readings.setGravity(Gravity.CENTER_VERTICAL);
-            readings.setPadding(dp(8),0,dp(8),0);
-            if(!layout97.reverse)add(metrics,speed,0,-1,speed.dual?1.45f:1);
-            add(metrics,readings,0,-1,1);
-            if(layout97.reverse)add(metrics,speed,0,-1,speed.dual?1.45f:1);
+            readings.setPadding(dp(10),0,dp(8),0);
+            float speedWeight=speed.dual?1.45f:1;
+            if(layout97.reverse)add(metrics,readings,0,-1,1);
+            else add(metrics,speed,0,-1,speedWeight);
+            View separator=new View(this);
+            separator.setBackgroundColor(DriveUi.BORDER);
+            metrics.addView(separator,Math.max(1,dp(1)/2),dp(84));
+            if(layout97.reverse)add(metrics,speed,0,-1,speedWeight);
+            else add(metrics,readings,0,-1,1);
         }else{
             add(metrics,speed,-1,96,1);
             readings.setGravity(Gravity.CENTER_HORIZONTAL);
             readings.setPadding(dp(6),0,dp(6),dp(4));
             add(metrics,readings,-1,-2,0);
         }
-        trip=reading(readings,Cockpit97.labels[layout97.top].toUpperCase(java.util.Locale.GERMAN),Palette.color(this,"upper",layout97.accent));
+        trip=reading(readings,Cockpit97.labels[layout97.top].toUpperCase(java.util.Locale.GERMAN),Palette.color(this,"upper",layout97.accent==DriveUi.ACCENT?TEXT:layout97.accent));
         odo=reading(readings,Cockpit97.labels[layout97.bottom].toUpperCase(java.util.Locale.GERMAN),Palette.color(this,"lower",TEXT));
         warning = label("",15,DriveUi.AMBER);
         warning.setVisibility(View.GONE);
         add(root,warning,-1,-2,0);
 
         FrameLayout frame = new FrameLayout(this);
-        frame.setBackground(ui.panel(DriveUi.SURFACE,18,0));
+        frame.setBackground(ui.panel(DriveUi.SURFACE,22,0));
         frame.setClipToOutline(true);
         map = createMap(false);
         frame.addView(map,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout controls = ui.row();
         controls.setPadding(dp(5),dp(5),dp(5),0);
         ImageButton expand = new ImageButton(this);
-        expand.setBackground(ui.panel(DriveUi.SURFACE,14,DriveUi.BORDER));
+        expand.setBackground(ui.pressable(DriveUi.OVERLAY,24));
         expand.setImageResource(R.drawable.ic_expand);
         expand.setOnClickListener(v -> openFullMap(null));
         expand.setContentDescription("Vollbild");
@@ -471,14 +486,24 @@ public final class MainActivity extends android.app.Activity {
                 if (settingsAllowed()) MapScene.options(this);
             });
             style.setTextSize(13);
+            style.setBackground(ui.pressable(DriveUi.OVERLAY,24));
             add(controls,style,74,48,0);
         }
         add(controls,new Space(this),0,1,1);
+        LinearLayout zoomPair=ui.row();
+        zoomPair.setBackground(ui.panel(DriveUi.OVERLAY,24,0));
+        add(controls,zoomPair,-2,48,0);
         for (int step : new int[]{-1,1}) {
             Button zoom = ui.button(step>0 ? "+" : "−",TEXT,false,()->map.zoom(step));
             zoom.setContentDescription(step>0 ? "Vergrößern" : "Verkleinern");
             zoom.setTextSize(24);
-            add(controls,zoom,48,48,0);
+            zoom.setBackground(ui.pressable(0,24));
+            zoomPair.addView(zoom,dp(48),dp(48));
+            if(step<0){
+                View divider=new View(this);
+                divider.setBackgroundColor(DriveUi.BORDER);
+                zoomPair.addView(divider,Math.max(1,dp(1)/2),dp(22));
+            }
         }
         frame.addView(controls,new FrameLayout.LayoutParams(-1,-2));
         directions.attach(frame,false);
@@ -502,6 +527,8 @@ public final class MainActivity extends android.app.Activity {
         HorizontalScrollView strip = new HorizontalScrollView(this);
         strip.setFillViewport(true);
         strip.setHorizontalScrollBarEnabled(false);
+        strip.setHorizontalFadingEdgeEnabled(true);
+        strip.setFadingEdgeLength(dp(9));
         LinearLayout actions = ui.row();
         for (String name : shortcuts.visible()) {
             int icon, color = DriveUi.BLUE;
@@ -512,18 +539,19 @@ public final class MainActivity extends android.app.Activity {
                 case "Gefahr": icon=R.drawable.ic_warning; color=DriveUi.RED; action=()->mark(name); break;
                 case "Parken": icon=R.drawable.ic_park; action=()->mark(name); break;
                 case "Fahrten": icon=R.drawable.ic_history; color=DriveUi.VIOLET; action=this::history; break;
-                case "Fahrzeug": icon=Edition.BIKE?R.drawable.ic_motorcycle:Edition.TRUCK?R.drawable.ic_lkw:R.drawable.ic_car; action=this::showVehicle; break;
+                case "Fahrzeug": icon=Edition.VEHICLE_ICON; action=this::showVehicle; break;
                 case "Taxometer": icon=R.drawable.ic_taxometer; color=DriveUi.GREEN; action=this::openTaxometer; break;
                 case "Tanken": continue; // Already pinned in the bottom bar.
                 default: continue;
             }
             Button tile = ui.tile(name,icon,name.equals("Navi")?layout97.accent:color,name.equals("Navi"),action);
-            tile.setMinWidth(dp(74));
+            tile.setMinWidth(dp(68));
             if(!portrait)ui.compactTile(tile);
             add(actions,tile,-2,portrait?62:48,1);
         }
         for(String favorite:new String[]{"Zuhause","Arbeit"}){
-            Button b=ui.tile(favorite,R.drawable.ic_nav,layout97.accent,false,()->favorite(favorite));
+            Button b=ui.tile(favorite,"Zuhause".equals(favorite)?R.drawable.ic_home:R.drawable.ic_work,layout97.accent,false,()->favorite(favorite));
+            b.setMinWidth(dp(68));
             if(!portrait)ui.compactTile(b);
             add(actions,b,-2,portrait?62:48,1);
         }
@@ -542,12 +570,12 @@ public final class MainActivity extends android.app.Activity {
             caption.setGravity(Gravity.CENTER);
         }else caption.setSingleLine();
         caption.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-        caption.setLetterSpacing(0.07f);
+        caption.setLetterSpacing(0.045f);
         if(speed.stacked)parent.addView(caption,-1,dp(15));
         else parent.addView(caption);
-        TextView value = ui.title("–",19,color);
+        TextView value = ui.title("–",21,color);
         value.setMaxLines(1);
-        value.setAutoSizeTextTypeUniformWithConfiguration(11,19,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        value.setAutoSizeTextTypeUniformWithConfiguration(11,21,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         if(speed.stacked)value.setGravity(Gravity.CENTER_HORIZONTAL);
         parent.addView(value,-1,dp(31));
         return value;
@@ -616,7 +644,7 @@ public final class MainActivity extends android.app.Activity {
         FrameLayout fullFrame = new FrameLayout(this);
         fullFrame.addView(mapViewCreateMap, new FrameLayout.LayoutParams(-1,-1));
         LinearLayout info=ui.column();
-        info.setBackground(ui.panel(0xed09121e,18,DriveUi.BORDER));
+        info.setBackground(ui.panel(DriveUi.OVERLAY,18,DriveUi.BORDER));
         info.setPadding(dp(10),dp(4),dp(10),dp(5));
         info.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView floatSpeed=ui.title("– km/h",21,layout97==null?DriveUi.BLUE:layout97.accent);
@@ -711,7 +739,7 @@ public final class MainActivity extends android.app.Activity {
                 }
             });
             if (OfflineTiles.file(this).isFile()) {
-                this.ui.action(linearLayoutCard, "Offline-Datei entfernen", -22619, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda31
+                this.ui.action(linearLayoutCard, "Offline-Datei entfernen", DriveUi.RED, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda31
                     @Override // Runnable
                     public final void run() {
                         m42lambda$mapSettings$17$atmlautnermorlidriveMainActivity();
@@ -931,10 +959,10 @@ public final class MainActivity extends android.app.Activity {
 
     private void introduction(String str, String str2, String str3) {
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        DriveUi driveUi = this.ui;
         CarImport.offer(this,ui,linearLayoutColumn,store);
-        driveUi.add(linearLayoutColumn, driveUi.text("Dein Cockpit, Tankbuch und die App-Einstellungen auf einen Blick.", 16, MUTED));
-        if(Edition.OBD)ui.action(linearLayoutColumn,"Als Zweitdisplay öffnen",BLUE,this::openObdShare);
+        TextView welcome=ui.text("Richte dein Fahrzeug ein. Du kannst alle Angaben später ändern.",16,MUTED);
+        welcome.setPadding(0,0,0,dp(18));
+        linearLayoutColumn.addView(welcome,-1,-2);
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Fahrzeugprofil", BLUE);
         if(Edition.TRUCK)ui.add(linearLayoutCard,ui.text(Edition.TRUCK_NOTICE,15,DriveUi.AMBER));
         DriveUi driveUi2 = this.ui;
@@ -951,27 +979,29 @@ public final class MainActivity extends android.app.Activity {
             str3 = this.store.calibrated() ? String.format(java.util.Locale.US, "%.1f", Double.valueOf(this.store.odo())) : "";
         }
         this.introKm = mileageField(linearLayoutCard, str3);
-        this.ui.action(linearLayoutCard, "Profil speichern und starten", BLUE, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda49
-            @Override // Runnable
-            public final void run() {
-                m38lambda$introduction$20$atmlautnermorlidriveMainActivity();
-            }
-        });
-        this.ui.action(linearLayoutCard, introSeen() ? "Zum Cockpit" : "Später einrichten", MUTED, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda50
-            @Override // Runnable
-            public final void run() {
-                finishIntroduction();
-            }
-        });
-        android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "So findest du dich zurecht", -3688961);
+        ui.primary(linearLayoutCard,"Profil speichern und starten",this::saveIntroduction);
+        Button skip=ui.link(introSeen()?"Zum Cockpit":"Später einrichten",this::finishIntroduction);
+        skip.setTextColor(MUTED);
+        linearLayoutCard.addView(skip,-1,-2);
+        linearLayoutCard.setPadding(dp(16),dp(9),dp(16),dp(3));
+        if(Edition.OBD){
+            Button display=ui.button("Als Zweitdisplay öffnen",TEXT,false,this::openObdShare);
+            display.setBackground(ui.pressable(DriveUi.SURFACE,16));
+            display.setCompoundDrawablesRelative(ui.icon(R.drawable.ic_expand,20,BLUE),null,ui.icon(R.drawable.ic_right,16,MUTED),null);
+            display.setPadding(dp(16),dp(6),dp(16),dp(6));
+            display.setMaxLines(2);
+            LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(-1,-2);
+            slot.bottomMargin=dp(16);
+            linearLayoutColumn.addView(display,slot);
+        }
+        android.widget.LinearLayout linearLayoutCard2 = this.ui.card(linearLayoutColumn, "So findest du dich zurecht", DriveUi.VIOLET);
         guideLine(linearLayoutCard2, "Fahren", "Karte, GPS-Tacho, Navi und Schnellaktionen.", BLUE);
-        guideLine(linearLayoutCard2, "Tanken", "Tankvorgänge erfassen und Paperless-Belege übernehmen.", -7872586);
-        guideLine(linearLayoutCard2, "Einstellungen", "Profil, GPS, Anzeige, Paperless und Dawarich verwalten.", -3688961);
-        show(MainActivity.Area.INTRO, page("Willkommen bei "+Edition.TITLE, BLUE, linearLayoutColumn, null), null);
+        guideLine(linearLayoutCard2, "Tanken", "Tankvorgänge erfassen und Paperless-Belege übernehmen.", DriveUi.GREEN);
+        guideLine(linearLayoutCard2, "Einstellungen", "Profil, GPS, Anzeige, Paperless und Dawarich verwalten.", DriveUi.VIOLET);
+        show(MainActivity.Area.INTRO, page(Edition.TITLE, linearLayoutColumn, null), null);
     }
 
-    /* JADX INFO: renamed from: lambda$introduction$20$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
-    /* synthetic */ void m38lambda$introduction$20$atmlautnermorlidriveMainActivity() {
+    private void saveIntroduction() {
         Double dOptionalMileage = optionalMileage(this.introKm);
         if (dOptionalMileage == null || !saveProfile(this.introName, this.introPlate)) {
             return;
@@ -1091,13 +1121,13 @@ public final class MainActivity extends android.app.Activity {
                     }
                 });
             }
-            this.ui.action(linearLayoutCard, "Fahrzeug hinzufügen", -3688961, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda34
+            this.ui.action(linearLayoutCard, "Fahrzeug hinzufügen", DriveUi.VIOLET, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda34
                 @Override // Runnable
                 public final void run() {
                     addVehicle();
                 }
             });
-            show(MainActivity.Area.DRIVE, page("Fahrzeuge", BLUE, linearLayoutColumn, back), back);
+            show(MainActivity.Area.DRIVE, page("Fahrzeuge", linearLayoutColumn, back), back);
         }
     }
 
@@ -1133,7 +1163,7 @@ public final class MainActivity extends android.app.Activity {
                 m23lambda$addVehicle$22$atmlautnermorlidriveMainActivity(editTextField, editTextField2, editTextMileageField);
             }
         });
-        show(MainActivity.Area.DRIVE, page("Fahrzeug hinzufügen", BLUE, linearLayoutColumn, new MainActivity$$ExternalSyntheticLambda16(this)), new MainActivity$$ExternalSyntheticLambda16(this));
+        show(MainActivity.Area.DRIVE, page("Fahrzeug hinzufügen", linearLayoutColumn, new MainActivity$$ExternalSyntheticLambda16(this)), new MainActivity$$ExternalSyntheticLambda16(this));
     }
 
     /* JADX INFO: renamed from: lambda$addVehicle$22$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
@@ -1181,7 +1211,7 @@ public final class MainActivity extends android.app.Activity {
             return;
         }
         SettingsPanel panel=new SettingsPanel(this,store);
-        panel.group("Fahrzeug und Tank",Edition.BIKE?R.drawable.ic_motorcycle:Edition.TRUCK?R.drawable.ic_lkw:R.drawable.ic_car,DriveUi.GREEN);
+        panel.group("Fahrzeug und Tank",Edition.VEHICLE_ICON,DriveUi.GREEN);
         panel.action("Profil und Kilometerstand","kennzeichen tacho",this::vehicleSettings);
         panel.action("Fahrzeuge wechseln oder hinzufügen","profil",new MainActivity$$ExternalSyntheticLambda16(this));
         if(Edition.OBD)panel.action("Modell und Tankvolumen","fin vin erkennung datenbank",()->VehicleCatalog.show(this,store));
@@ -1204,27 +1234,27 @@ public final class MainActivity extends android.app.Activity {
             panel.action("Sensoraufzeichnung und Warnungen","obd grenzwerte",()->Telemetry.settings(this,store));
             panel.action("Fahrzeugstatus und Fehlercodes","diagnose",()->Faults.show(this));
         }
-        panel.group("Cockpit und Bedienung",R.drawable.ic_drive,DriveUi.VIOLET);
+        panel.group("Cockpit und Bedienung",R.drawable.ic_dial,DriveUi.VIOLET);
         panel.lock();
         panel.action(Edition.OBD?"GPS, Anzeige und Bluetooth":"GPS und Anzeige","aufzeichnung",this::displaySettings);
         panel.action("Farben und Tempoanzeige","geschwindigkeit",()->Palette.options(this));
         panel.action("Cockpit gestalten","layout",()->Cockpit97.options(this,store));
         panel.action("Schnellaktionen sortieren","cockpit",this::editShortcuts);
 
-        panel.group("Verbindungen",R.drawable.ic_maps,DriveUi.BLUE);
+        panel.group("Verbindungen",R.drawable.ic_link,DriveUi.BLUE);
         panel.action("Dawarich","api schlüssel server sync",dawarich::show);
         panel.action("Paperless","api token server belege",new FuelModule$$ExternalSyntheticLambda9(this));
         panel.action("Belegabgleich und Synchronisierung","paperless",()->PaperJob.menu(this,store,tankBook));
         panel.action("Automatische NAS-Sicherung","smb wlan passwort",()->NasJob.settings(this));
 
-        panel.group("Daten und Hilfe",R.drawable.ic_history,DriveUi.GREEN);
+        panel.group("Daten und Hilfe",R.drawable.ic_info,DriveUi.GREEN);
         panel.action("Sicherung, PDF und Excel","backup wiederherstellen",this::backupTools);
         panel.action("Fahrzeugstatistik","fahrten",this::stats);
         panel.action("Daten als JSON exportieren","export",this::m47lambda$setup$24$atmlautnermorlidriveMainActivity);
         panel.action("Datenschutz, Berechtigungen und Lizenzen","rechte",()->Privacy99.show(this));
         panel.action("Einführung öffnen","hilfe",this::m48lambda$setup$25$atmlautnermorlidriveMainActivity);
         panel.filter();
-        show(Area.SETTINGS,page("Einstellungen",DriveUi.BLUE,panel.root,null),null);
+        show(Area.SETTINGS,page("Einstellungen",panel.root,null),null);
     }
 
     /* JADX INFO: renamed from: lambda$setup$24$at-mlautner-morlidrive-MainActivity, reason: not valid java name */
@@ -1331,8 +1361,8 @@ public final class MainActivity extends android.app.Activity {
             }
         });
         }
-        android.widget.LinearLayout linearLayoutCard3 = this.ui.card(linearLayoutColumn, "Anzeige", -3688961);
-        this.ui.action(linearLayoutCard3, this.kiosk ? "Vollbild ausschalten" : "Vollbild einschalten", -3688961, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda40
+        android.widget.LinearLayout linearLayoutCard3 = this.ui.card(linearLayoutColumn, "Anzeige", DriveUi.VIOLET);
+        this.ui.action(linearLayoutCard3, this.kiosk ? "Vollbild ausschalten" : "Vollbild einschalten", DriveUi.VIOLET, new Runnable() { // from class: MainActivity$$ExternalSyntheticLambda40
             @Override // Runnable
             public final void run() {
                 m33lambda$displaySettings$30$atmlautnermorlidriveMainActivity();
@@ -1490,8 +1520,8 @@ public final class MainActivity extends android.app.Activity {
                 this.pages.removeView(view);
             }
             this.drivePage = null;
-        if (map!=null) map.release();
-        map=null;
+            if (map!=null) map.release();
+            map=null;
             setup();
         }
     }
@@ -1507,7 +1537,7 @@ public final class MainActivity extends android.app.Activity {
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
         DriveUi driveUi = this.ui;
         driveUi.add(linearLayoutColumn, driveUi.text(str2, 16, TEXT));
-        show(area, page(str, area == MainActivity.Area.SETTINGS ? -3688961 : BLUE, linearLayoutColumn, runnable), runnable);
+        show(area, page(str, linearLayoutColumn, runnable), runnable);
     }
 
     private void startGPS() {
@@ -1736,7 +1766,7 @@ public final class MainActivity extends android.app.Activity {
     }
     void openTankBook(){fuel();}
     void showLogbook(LinearLayout box){
-        show(Area.DRIVE,page("Fahrten · "+vehicleCaption(),DriveUi.VIOLET,box,this::openDrive),this::openDrive);
+        show(Area.DRIVE,page("Fahrten · "+vehicleCaption(),box,this::openDrive),this::openDrive);
     }
 
     public void obdDetails() {

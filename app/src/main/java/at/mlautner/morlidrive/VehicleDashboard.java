@@ -2,16 +2,16 @@ package at.mlautner.morlidrive;
 
 /* JADX INFO: loaded from: classes.dex */
 final class VehicleDashboard {
-    static final int BG = 0xff0c1522;
-    static final int BLUE = 0xff69cfff;
+    static final int BG = DriveUi.BACKGROUND;
+    static final int BLUE = DriveUi.ACCENT;
     static final int BOOST = -6;
     static final int PER_MINUTE = -5;
     static final int CONSUMPTION = -4;
     static final int GPS = -1;
-    static final int MUTED = -5324850;
+    static final int MUTED = DriveUi.MUTED;
     static final int ODO = -3;
-    static final int PANEL = 0xff172536;
-    static final int TEXT = -1116934;
+    static final int PANEL = DriveUi.SURFACE;
+    static final int TEXT = DriveUi.TEXT;
     static final int TRIP = -2;
     private final MainActivity activity;
     private final Runnable back;
@@ -233,9 +233,9 @@ final class VehicleDashboard {
 
     private void styleTab(android.widget.Button button, boolean selected) {
         button.setSelected(selected);
-        button.setBackground(new DriveUi(activity).panel(selected?0xff16435a:PANEL,14,
-                selected?BLUE:0xff2b4155));
-        button.setTextColor(selected?0xffb7edff:MUTED);
+        button.setBackground(new DriveUi(activity).panel(selected?DriveUi.RAISED:PANEL,14,
+                0));
+        button.setTextColor(selected?BLUE:MUTED);
     }
 
     private void rebuild() {
@@ -284,7 +284,7 @@ final class VehicleDashboard {
             details.setGravity(android.view.Gravity.START);
             details.setPadding(dp(14),dp(12),dp(14),dp(12));
             details.setLineSpacing(dp(4),1);
-            details.setBackground(new DriveUi(activity).panel(PANEL,18,0xff293c51));
+            details.setBackground(new DriveUi(activity).panel(PANEL,18,0));
             grid.addView(details,new android.widget.LinearLayout.LayoutParams(-1,-2));
             raw=text("",13,MUTED);
             raw.setGravity(android.view.Gravity.START);
@@ -631,7 +631,7 @@ final class VehicleDashboard {
             title=name(t.id);unitText=unit(t.id);
             accent=unitText.equals("°C")?0xffffbb72:
                     unitText.equals("%")?0xff73e0bc:t.id==66?0xffc7afff:BLUE;
-            setBackground(new DriveUi(activity).panel(PANEL,18,0xff293c51));
+            setBackground(new DriveUi(activity).panel(PANEL,18,0));
             if(t.id==47)setOnClickListener(v->Comfort.tank(activity,store,()->{
                 tank.recalc();
                 update();
@@ -686,7 +686,7 @@ final class VehicleDashboard {
         @Override protected void onDraw(android.graphics.Canvas c){
             float w=getWidth(), mid=w/2;
             boolean live=Double.isFinite(current);
-            caption(c,title,23,14,0xffd0deef,true);
+            caption(c,title,23,14,DriveUi.TEXT,true);
             ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);
             ink.setStyle(android.graphics.Paint.Style.STROKE);
             if(!comparison.isEmpty()){
@@ -698,7 +698,7 @@ final class VehicleDashboard {
             if(t.gauge){
                 float r=Math.min(dp(49),mid-dp(13));
                 arc.set(mid-r,dp(91)-r,mid+r,dp(91)+r);
-                ink.setStrokeWidth(dp(6));ink.setColor(0xff304258);
+                ink.setStrokeWidth(dp(6));ink.setColor(DriveUi.BORDER);
                 c.drawArc(arc,150,240,false,ink);
                 double low=signal==null?0:signal.min;
                 double high=signal!=null?signal.max:t.id==GPS?240:t.id==PER_MINUTE?1:t.id==CONSUMPTION?30:t.id==TRIP?500:500000;
@@ -711,7 +711,7 @@ final class VehicleDashboard {
                 }
             }else{
                 float x0=dp(14),x1=w-x0;
-                ink.setColor(0xff33485e);ink.setStrokeWidth(dp(1));
+                ink.setColor(DriveUi.BORDER);ink.setStrokeWidth(dp(1));
                 c.drawLine(x0,dp(113),x1,dp(113),ink);
                 double lo=series.min(),hi=series.max();
                 plot.rewind();boolean start=true;

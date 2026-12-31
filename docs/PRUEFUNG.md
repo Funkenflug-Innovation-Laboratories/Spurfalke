@@ -1,5 +1,15 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.8 · Build 33
+
+Alle 220 Android-Unit-Tests und die separaten Java-Tests bestanden. Drei zusätzliche lokale Durchläufe mit einer Mapsforge-Karte von Österreich zeigten Graz bei Tag und bei Nacht im Hochformat sowie bei Nacht im Querformat. Die [Vorschauen](android-1.0.8/) stammen aus dem Android-Testlauf mit simulierten Fahrwerten.
+
+Die signierte APK wurde auf einem Galaxy A71 und einem Galaxy A53 als Update installiert. Versionscode und SHA-256 der installierten APKs stimmten mit dem Build überein. Das A53 meldete im Zweitdisplay über Platz 1 „Verbunden · wartet auf OBD“. Die Übertragung von Livewerten und Kartenbild blieb ohne aktuelle OBD-Daten ungeprüft.
+
+Die Tests prüfen den Wechsel zwischen den drei Tabs, die Einstellungssuche, die bisherigen Akzentfarben pro Fahrzeug und die Wahl der detaillierten Tageskarte. Android Lint meldete 0 Fehler und 90 Warnungen. Davon betreffen zwei die im CAR-Build ungenutzten Startsymbole für Motorcycle und LKW und eine den direkt im Code hinterlegten Text für die Tageskarte.
+
+Die signierte CAR-APK enthält beide Kartenstile. Paketkennung und Signaturzertifikat stimmen mit 1.0.7 überein. Die Prüfungen mit `apksigner` und `zipalign` waren erfolgreich.
+
 ## Android CAR 1.0.7 · Build 32
 
 - Die Tests simulieren eine beim Einschalten noch unvollständige OBD-Sensorliste und eine verspätete Antwort des Kombiinstruments. Nach einem Ausfall kamen am Fahrzeug ohne Neustart der App alle 31 zuvor erkannten Kennungen wieder. Davon waren 24 dekodiert und sieben nur als Rohdaten verfügbar. Die Öltemperatur aus dem Kombiinstrument kam später zurück. Zwei frühe Wiederholungen für diesen Fall sind separat getestet.

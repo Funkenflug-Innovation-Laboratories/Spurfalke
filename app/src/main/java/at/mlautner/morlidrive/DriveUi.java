@@ -5,6 +5,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -17,16 +18,20 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 final class DriveUi {
-    static final int BACKGROUND = 0xff09121e;
-    static final int SURFACE = 0xff142437;
-    static final int BORDER = 0xff2b4155;
-    static final int TEXT = 0xffeff5fc;
-    static final int MUTED = 0xffb3c2d1;
-    static final int BLUE = 0xff62dcff;
-    static final int GREEN = 0xff87dfb6;
-    static final int VIOLET = 0xffc7b5ff;
+    static final int BACKGROUND = 0xff09090b;
+    static final int SURFACE = 0xff1c1c1e;
+    static final int RAISED = 0xff303033;
+    static final int BORDER = 0xff414145;
+    static final int OVERLAY = 0xf21c1c1e;
+    static final int TEXT = 0xfffafafa;
+    static final int MUTED = 0xffb1b1b8;
+    static final int ACCENT = 0xff69eac2;
+    // Older screens refer to the default menu accent as BLUE.
+    static final int BLUE = ACCENT;
+    static final int GREEN = 0xff81e99e;
+    static final int VIOLET = 0xffc6afff;
     static final int AMBER = 0xffffcc83;
-    static final int RED = 0xffffa7a5;
+    static final int RED = 0xffff8983;
 
     private final Context context;
 
@@ -36,6 +41,26 @@ final class DriveUi {
 
     int dp(int size) {
         return Math.round(context.getResources().getDisplayMetrics().density * size);
+    }
+
+    int tint(int color) {
+        return color == ACCENT ? Palette.color(context,"menu",color) : color;
+    }
+
+    Drawable icon(int resource, int size, int color) {
+        Drawable glyph = context.getDrawable(resource).mutate();
+        glyph.setTint(tint(color));
+        glyph.setBounds(0, 0, dp(size), dp(size));
+        return glyph;
+    }
+
+    Drawable badge(int resource, int color) {
+        android.graphics.drawable.LayerDrawable badge = new android.graphics.drawable.LayerDrawable(
+                new Drawable[]{panel(tint(color), 9, 0), icon(resource, 20, BACKGROUND)});
+        int inset = dp(6);
+        badge.setLayerInset(1, inset, inset, inset, inset);
+        badge.setBounds(0, 0, dp(32), dp(32));
+        return badge;
     }
 
     LinearLayout column() {
@@ -55,7 +80,7 @@ final class DriveUi {
         TextView view = new TextView(context);
         view.setText(content);
         view.setTextSize(size);
-        view.setTextColor(color==BLUE?Palette.color(context,"menu",color):color);
+        view.setTextColor(tint(color));
         return view;
     }
 
@@ -66,31 +91,42 @@ final class DriveUi {
 
     TextView title(String content, int size, int color) {
         TextView view = text(content, size, color);
-        view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        view.setTypeface(size >= 18 ? Typeface.DEFAULT_BOLD : Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        if (size >= 18) view.setLetterSpacing(-0.02f);
+        view.setFontFeatureSettings("tnum");
         return view;
+    }
+
+    TextView heading(String label) {
+        TextView heading = title(label, 32, TEXT);
+        heading.setIncludeFontPadding(false);
+        heading.setPadding(0, dp(4), 0, dp(12));
+        if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        return heading;
     }
 
     GradientDrawable panel(int color, int radius, int stroke) {
         GradientDrawable background = new GradientDrawable();
         background.setColor(color==SURFACE?Palette.color(context,"surface",color):color);
         background.setCornerRadius(dp(radius));
-        if (stroke != Color.TRANSPARENT) background.setStroke(dp(1), stroke);
+        if (stroke != Color.TRANSPARENT) background.setStroke(Math.max(1, dp(1)/2), stroke);
         return background;
     }
 
+    RippleDrawable pressable(int fill, int radius) {
+        return new RippleDrawable(ColorStateList.valueOf(0x28ffffff),
+                panel(fill, radius, Color.TRANSPARENT), panel(Color.WHITE, radius, Color.TRANSPARENT));
+    }
+
     Button button(String text, int accent, boolean selected, Runnable action) {
-        if(accent==BLUE)accent=Palette.color(context,"menu",accent);
+        accent=tint(accent);
         Button button = new Button(context);
-        int tint = selected ? 0xff263648 : Palette.color(context,"surface",SURFACE);
-        int fill = tint & 0xff000000
-                | ((Color.red(tint) * 4 + Color.red(accent)) / 5 << 16)
-                | ((Color.green(tint) * 4 + Color.green(accent)) / 5 << 8)
-                | (Color.blue(tint) * 4 + Color.blue(accent)) / 5;
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x35ffffff),
-                panel(selected ? accent : fill, 14, selected ? accent : BORDER), null));
+        button.setStateListAnimator(null);
+        button.setBackground(pressable(selected ? accent : Palette.color(context,"surface",RAISED), 14));
         button.setText(text);
-        button.setTextColor(selected ? 0xff0b1c2a : accent);
+        button.setTextColor(selected ? BACKGROUND : accent);
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        button.setLetterSpacing(0);
         button.setTextSize(15);
         button.setAllCaps(false);
         button.setMaxLines(1);
@@ -109,13 +145,14 @@ final class DriveUi {
 
     Button tile(String label, int icon, int accent, boolean active, Runnable action) {
         Button b = button(label, accent, active, action);
-        b.setStateListAnimator(null);
+        if (!active) {
+            b.setBackground(pressable(SURFACE, 17));
+            b.setTextColor(TEXT);
+        }
         b.setTextSize(12);
         b.setIncludeFontPadding(false);
-        b.setPadding(dp(3), dp(3), dp(3), dp(3));
-        android.graphics.drawable.Drawable glyph = context.getDrawable(icon).mutate();
-        glyph.setTint(active ? BACKGROUND : accent==BLUE?Palette.color(context,"menu",accent):accent);
-        glyph.setBounds(0,0,dp(22),dp(22));
+        b.setPadding(dp(3), dp(7), dp(3), dp(3));
+        Drawable glyph = icon(icon, 22, active ? BACKGROUND : accent);
         b.setCompoundDrawables(null,glyph,null,null);
         b.setCompoundDrawablePadding(dp(3));
         return b;
@@ -132,9 +169,13 @@ final class DriveUi {
     }
 
     Button tab(String label, int icon, boolean active, Runnable action) {
-        Button b = tile(label,icon,active ? BLUE : MUTED,false,action);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),
-                panel(active ? 0xff15374b : BACKGROUND,14,Color.TRANSPARENT),null));
+        int color = active ? ACCENT : MUTED;
+        if (active && icon == R.drawable.ic_car) icon = R.drawable.ic_car_selected;
+        if (active && icon == R.drawable.ic_fuel) icon = R.drawable.ic_fuel_selected;
+        Button b = tile(label,icon,color,false,action);
+        b.setTextColor(tint(color));
+        b.setTextSize(11);
+        b.setBackground(pressable(active ? RAISED : Color.TRANSPARENT, 28));
         b.setSelected(active);
         return b;
     }
@@ -147,16 +188,55 @@ final class DriveUi {
     }
 
     void action(LinearLayout parent, String label, int accent, Runnable task) {
-        add(parent, button(label, accent, false, task));
+        Button button = button(label, accent, false, task);
+        button.setMaxLines(2);
+        add(parent, button);
+    }
+
+    void primary(LinearLayout parent, String label, Runnable task) {
+        Button b = button(label, TEXT, false, task);
+        b.setBackground(pressable(tint(ACCENT), 14));
+        b.setTextColor(BACKGROUND);
+        b.setTextSize(16);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setMaxLines(2);
+        add(parent, b);
+    }
+
+    Button link(String label, Runnable task) {
+        Button b = button(label, ACCENT, false, task);
+        b.setBackground(pressable(Color.TRANSPARENT, 12));
+        b.setTextSize(16);
+        b.setMaxLines(2);
+        return b;
+    }
+
+    void rowAction(LinearLayout parent, String label, int icon, Runnable task) {
+        Button row = link(label, task);
+        row.setTextColor(TEXT);
+        row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(7), 0, dp(7));
+        row.setCompoundDrawablePadding(dp(10));
+        row.setCompoundDrawablesRelative(icon(icon, 21, ACCENT), null, icon(R.drawable.ic_right, 16, MUTED), null);
+        add(parent, row);
+    }
+
+    GradientDrawable divider() {
+        GradientDrawable line = new GradientDrawable();
+        line.setColor(BORDER);
+        line.setSize(1, Math.max(1, dp(1)/2));
+        return line;
     }
 
     LinearLayout card(LinearLayout parent, String label, int color) {
         LinearLayout card = column();
-        card.setBackground(panel(SURFACE, 16, BORDER));
+        card.setBackground(panel(SURFACE, 20, Color.TRANSPARENT));
         card.setPadding(dp(16), dp(9), dp(16), dp(15));
-        add(card, title(label, 18, color));
+        TextView heading = title(label, 19, color == RED || color == AMBER ? color : TEXT);
+        if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        add(card, heading);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = dp(12);
+        lp.bottomMargin = dp(16);
         parent.addView(card, lp);
         return card;
     }
@@ -173,7 +253,8 @@ final class DriveUi {
         edit.setHint(hint);
         edit.setTextColor(TEXT);
         edit.setHintTextColor(MUTED);
-        edit.setBackground(panel(BACKGROUND, 9, BORDER));
+        edit.setTextSize(17);
+        edit.setBackground(panel(RAISED, 12, Color.TRANSPARENT));
         edit.setPadding(dp(12), dp(7), dp(12), dp(7));
         edit.setMinHeight(dp(48));
         add(layout, edit);

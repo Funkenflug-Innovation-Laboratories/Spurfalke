@@ -31,7 +31,7 @@ final class DriveDialog extends AlertDialog.Builder {
                 if(recycled==null){
                     FrameLayout row=new FrameLayout(getContext());
                     text=ui.text("",16,DriveUi.TEXT);
-                    text.setBackground(ui.panel(DriveUi.SURFACE,13,DriveUi.BORDER));
+                    text.setBackground(ui.panel(DriveUi.RAISED,14,0));
                     text.setPadding(ui.dp(15),ui.dp(12),ui.dp(14),ui.dp(12));
                     text.setGravity(Gravity.CENTER_VERTICAL);
                     text.setMinHeight(ui.dp(52));
@@ -52,7 +52,7 @@ final class DriveDialog extends AlertDialog.Builder {
         d.setOnShowListener(ignored->{
             Window w=d.getWindow();
             if(w!=null){
-                w.setBackgroundDrawable(ui.panel(DriveUi.BACKGROUND,20,DriveUi.BORDER));
+                w.setBackgroundDrawable(ui.panel(DriveUi.SURFACE,26,DriveUi.BORDER));
                 w.setLayout(Math.min(ui.dp(480),(int)(getContext().getResources().getDisplayMetrics().widthPixels*.92f)), -2);
                 w.setDimAmount(.64f);
             }
@@ -66,7 +66,7 @@ final class DriveDialog extends AlertDialog.Builder {
                 Button b=d.getButton(which);
                 if(b==null)continue;
                 b.setAllCaps(false);
-                b.setTextColor(which==-1?DriveUi.GREEN:which==-2?DriveUi.MUTED:DriveUi.BLUE);
+                b.setTextColor(which==-2?DriveUi.MUTED:ui.tint(DriveUi.ACCENT));
                 b.setMinHeight(ui.dp(48));
             }
         });

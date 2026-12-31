@@ -17,9 +17,9 @@ final class RouteRibbon extends LinearLayout {
         progress.setMax(1000);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(DriveUi.GREEN));
         addView(progress,-1,ui.dp(5));
-        extra=row(ui,14,0xef102840);
+        extra=row(ui,14,DriveUi.OVERLAY);
         exit=row(ui,16,0xff0752a7);
-        lanes=row(ui,23,0xf5102239);
+        lanes=row(ui,23,DriveUi.OVERLAY);
         setVisibility(GONE);
         LaneIndex.load(c);
     }
@@ -27,7 +27,7 @@ final class RouteRibbon extends LinearLayout {
         TextView v=ui.title("",size,0xffffffff);
         v.setMaxLines(1);v.setEllipsize(android.text.TextUtils.TruncateAt.END);
         v.setGravity(Gravity.CENTER);
-        v.setBackground(ui.panel(color,9,0x5577aacc));
+        v.setBackground(ui.panel(color,9,DriveUi.BORDER));
         v.setPadding(ui.dp(9),0,ui.dp(9),0);
         v.setAutoSizeTextTypeUniformWithConfiguration(11,size,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         addView(v,-2,ui.dp(size+13));

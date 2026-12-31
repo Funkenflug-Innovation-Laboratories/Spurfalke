@@ -57,7 +57,7 @@ final class SpeedDial extends View {
     }
     SpeedDial(Context context) {
         super(context);
-        obdColor=Palette.color(context,"obd",DriveUi.GREEN);
+        obdColor=Palette.color(context,"obd",DriveUi.TEXT);
         ink.setTextAlign(Paint.Align.CENTER);
         ink.setStrokeCap(Paint.Cap.ROUND);
         setContentDescription("Geschwindigkeit unbekannt");
@@ -122,14 +122,14 @@ final class SpeedDial extends View {
             ink.setStyle(Paint.Style.FILL);
             ink.setTypeface(digits);
             ink.setTextSize(13);
-            ink.setColor(accent);canvas.drawText(accuracy,-49,-32,ink);
-            ink.setColor(obdColor);canvas.drawText("OBD",49,-32,ink);
-            ink.setTextSize(44);
+            ink.setColor(DriveUi.MUTED);canvas.drawText(accuracy,-49,-32,ink);
+            ink.setColor(DriveUi.MUTED);canvas.drawText("OBD",49,-32,ink);
+            ink.setTextSize(48);
             ink.setColor(accent);canvas.drawText(value,-49,14,ink);
             ink.setColor(obdColor);canvas.drawText(ecu,49,14,ink);
             ink.setColor(DriveUi.MUTED);ink.setTextSize(13);
             canvas.drawText("km/h",-49,37,ink);canvas.drawText("km/h",49,37,ink);
-            ink.setColor(DriveUi.BORDER);ink.setStrokeWidth(1);
+            ink.setColor(DriveUi.BORDER);ink.setStrokeWidth(.65f);
             canvas.drawLine(0,-38,0,38,ink);
             canvas.restore();return;
         }
@@ -139,7 +139,7 @@ final class SpeedDial extends View {
         canvas.scale(scale, scale);
         ink.setStyle(Paint.Style.STROKE);
         ink.setStrokeWidth(7);
-        ink.setColor(0xff304b60);
+        ink.setColor(DriveUi.BORDER);
         canvas.drawArc(arc,150,240,false,ink);
         ink.setColor(accent);
         if (sweep > 0) canvas.drawArc(arc,150,sweep,false,ink);
@@ -147,7 +147,7 @@ final class SpeedDial extends View {
         canvas.rotate(150);
         ink.setStrokeWidth(1.6f);
         for (int i=0;i<=20;i++) {
-            ink.setColor(i*12 <= sweep ? accent : 0xff7992a8);
+            ink.setColor(i*12 <= sweep ? accent : DriveUi.MUTED);
             canvas.drawLine(i%5==0 ? 52 : 56,0,58,0,ink);
             canvas.rotate(12);
         }

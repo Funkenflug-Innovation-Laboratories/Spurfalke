@@ -24,7 +24,7 @@ final class MarkerSettings {
     /* JADX INFO: renamed from: show, reason: merged with bridge method [inline-methods] */
     public void m62lambda$list$1$atmlautnermorlidriveMarkerSettings(final java.util.function.Consumer<org.json.JSONObject> consumer) {
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Gespeicherte Punkte", -13181);
+        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Gespeicherte Punkte", DriveUi.AMBER);
         String[] strArr = {"Radar", "Gefahr", "Parken"};
         for (int i = 0; i < 3; i++) {
             final String str = strArr[i];
@@ -35,7 +35,7 @@ final class MarkerSettings {
                 }
             });
         }
-        this.ui.action(linearLayoutCard, "Radar und Gefahren synchronisieren", -3688961, new Runnable() { // from class: MarkerSettings$$ExternalSyntheticLambda3
+        this.ui.action(linearLayoutCard, "Radar und Gefahren synchronisieren", DriveUi.VIOLET, new Runnable() { // from class: MarkerSettings$$ExternalSyntheticLambda3
             @Override // Runnable
             public final void run() {
                 syncSettings();
@@ -46,16 +46,16 @@ final class MarkerSettings {
 
     private static int color(String str) {
         if ("Radar".equals(str)) {
-            return -13181;
+            return DriveUi.AMBER;
         }
-        return "Gefahr".equals(str) ? -22619 : -7872586;
+        return "Gefahr".equals(str) ? DriveUi.RED : DriveUi.GREEN;
     }
 
     /* JADX INFO: Access modifiers changed from: private */
     /* JADX INFO: renamed from: list, reason: merged with bridge method [inline-methods] */
     public void m65lambda$show$0$atmlautnermorlidriveMarkerSettings(final String str, final java.util.function.Consumer<org.json.JSONObject> consumer) {
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        this.ui.action(linearLayoutColumn, "Alle Markierungsarten", -1051140, new Runnable() { // from class: MarkerSettings$$ExternalSyntheticLambda6
+        this.ui.action(linearLayoutColumn, "Alle Markierungsarten", DriveUi.TEXT, new Runnable() { // from class: MarkerSettings$$ExternalSyntheticLambda6
             @Override // Runnable
             public final void run() {
                 m62lambda$list$1$atmlautnermorlidriveMarkerSettings(consumer);
@@ -65,20 +65,20 @@ final class MarkerSettings {
         java.text.SimpleDateFormat simpleDateFormat = new java.text.SimpleDateFormat("dd.MM.yyyy · HH:mm", java.util.Locale.GERMANY);
         if (jSONArrayQuery.length() == 0) {
             DriveUi driveUi = this.ui;
-            driveUi.add(linearLayoutColumn, driveUi.text("Keine gespeicherten Punkte.", 16, -4996399));
+            driveUi.add(linearLayoutColumn, driveUi.text("Keine gespeicherten Punkte.", 16, DriveUi.MUTED));
         }
         for (int i = 0; i < jSONArrayQuery.length(); i++) {
             final org.json.JSONObject jSONObjectOptJSONObject = jSONArrayQuery.optJSONObject(i);
             android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, simpleDateFormat.format(new java.util.Date(jSONObjectOptJSONObject.optLong("time"))), color(str));
             DriveUi driveUi2 = this.ui;
-            driveUi2.add(linearLayoutCard, driveUi2.text(String.format(java.util.Locale.GERMANY, "%.5f / %.5f", Double.valueOf(jSONObjectOptJSONObject.optDouble("lat")), Double.valueOf(jSONObjectOptJSONObject.optDouble("lon"))), 14, -4996399));
-            this.ui.action(linearLayoutCard, "Auf der Karte öffnen", -8141313, new Runnable() { // from class: MarkerSettings$$ExternalSyntheticLambda7
+            driveUi2.add(linearLayoutCard, driveUi2.text(String.format(java.util.Locale.GERMANY, "%.5f / %.5f", Double.valueOf(jSONObjectOptJSONObject.optDouble("lat")), Double.valueOf(jSONObjectOptJSONObject.optDouble("lon"))), 14, DriveUi.MUTED));
+            this.ui.action(linearLayoutCard, "Auf der Karte öffnen", DriveUi.ACCENT, new Runnable() { // from class: MarkerSettings$$ExternalSyntheticLambda7
                 @Override // Runnable
                 public final void run() {
                     consumer.accept(jSONObjectOptJSONObject);
                 }
             });
-            this.ui.action(linearLayoutCard, "Markierung löschen", -22619, new Runnable() { // from class: MarkerSettings$$ExternalSyntheticLambda8
+            this.ui.action(linearLayoutCard, "Markierung löschen", DriveUi.RED, new Runnable() { // from class: MarkerSettings$$ExternalSyntheticLambda8
                 @Override // Runnable
                 public final void run() {
                     m64lambda$list$4$atmlautnermorlidriveMarkerSettings(str, jSONObjectOptJSONObject, consumer);
@@ -109,9 +109,9 @@ final class MarkerSettings {
     /* JADX INFO: Access modifiers changed from: private */
     public void syncSettings() {
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Gemeinsame WebDAV-Datei", -3688961);
+        android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Gemeinsame WebDAV-Datei", DriveUi.VIOLET);
         DriveUi driveUi = this.ui;
-        driveUi.add(linearLayoutCard, driveUi.text("Auf allen Geräten dieselbe HTTPS-Dateiadresse verwenden. Übertragen werden Radar- und Gefahrenpunkte.", 15, -4996399));
+        driveUi.add(linearLayoutCard, driveUi.text("Auf allen Geräten dieselbe HTTPS-Dateiadresse verwenden. Übertragen werden Radar- und Gefahrenpunkte.", 15, DriveUi.MUTED));
         final android.widget.EditText editTextField = this.ui.field(linearLayoutCard, "Dateiadresse", "https://server.example.at/dav/morli-markierungen.json", this.store.get("marks_url", ""), 17);
         final android.widget.EditText editTextField2 = this.ui.field(linearLayoutCard, "Benutzer", "Optional", this.store.get("marks_user", ""), 1);
         final android.widget.EditText editTextField3 = this.ui.field(linearLayoutCard, "App-Passwort", "Leer lassen für gespeicherten Zugang", "", 129);
@@ -121,9 +121,9 @@ final class MarkerSettings {
             String user=editTextField2.getText().toString().trim()+":";
             return auth.startsWith(user)?auth.substring(user.length()):"";
         },editTextField,editTextField2);
-        final android.widget.TextView textViewText = this.ui.text("", 15, -1051140);
+        final android.widget.TextView textViewText = this.ui.text("", 15, DriveUi.TEXT);
         this.ui.add(linearLayoutCard, textViewText);
-        this.ui.action(linearLayoutCard, "Speichern und synchronisieren", -3688961, new Runnable() { // from class: MarkerSettings$$ExternalSyntheticLambda4
+        this.ui.action(linearLayoutCard, "Speichern und synchronisieren", DriveUi.VIOLET, new Runnable() { // from class: MarkerSettings$$ExternalSyntheticLambda4
             @Override // Runnable
             public final void run() {
                 m68lambda$syncSettings$5$atmlautnermorlidriveMarkerSettings(editTextField, editTextField2, editTextField3, textViewText);

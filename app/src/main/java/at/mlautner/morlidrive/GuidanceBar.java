@@ -33,7 +33,7 @@ final class GuidanceBar extends LinearLayout {
         GradientDrawable circle=new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
         circle.setColor(high ? 0xffc42039 : 0xffffffff);
-        circle.setStroke(new DriveUi(c).dp(4),limit>0?0xffed2839:0xff8192a5);
+        circle.setStroke(new DriveUi(c).dp(4),limit>0?0xffed2839:0xff86868d);
         v.setTextColor(high ? 0xffffffff : 0xff121622);
         v.setBackground(circle);
     }
@@ -41,7 +41,7 @@ final class GuidanceBar extends LinearLayout {
     GuidanceBar(Context c){
         super(c);
         DriveUi ui=new DriveUi(c);
-        setBackground(ui.panel(0xff102840,14,DriveUi.BORDER));
+        setBackground(ui.panel(DriveUi.SURFACE,14,DriveUi.BORDER));
         setPadding(ui.dp(5),ui.dp(4),ui.dp(7),ui.dp(4));
         setGravity(Gravity.CENTER_VERTICAL);
         symbol=ui.title("",28,DriveUi.BLUE);

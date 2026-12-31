@@ -47,7 +47,7 @@ public final class NavigationActivity extends Activity {
     private final Runnable tick=new Runnable(){
         public void run(){update();timer.postDelayed(this,1000);}
     };
-    private static final int BLUE=0xff79d4ff;
+    private static final int BLUE=DriveUi.ACCENT;
     private void button(LinearLayout row,String title,int icon,int color,Runnable action){
         DriveUi ui = new DriveUi(this);
         Button b=ui.tile(title,icon,color,icon==R.drawable.ic_nav,action);
@@ -68,7 +68,7 @@ public final class NavigationActivity extends Activity {
         packs=new MapPacks(this);
         places=new Places(this);
         LinearLayout root=new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff0f172a);
+        root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(DriveUi.BACKGROUND);
         setContentView(root);
         if(Edition.TRUCK)label(root,12,DriveUi.AMBER).setText(Edition.TRUCK_NOTICE);
         LinearLayout row=new LinearLayout(this);root.addView(row,-1,-2);
@@ -119,7 +119,7 @@ public final class NavigationActivity extends Activity {
         FrameLayout mapPanel=new FrameLayout(this);
         root.addView(mapPanel,new LinearLayout.LayoutParams(-1,0,1));
 
-        label(root,11,0xffcbd5e1).setText("© OpenStreetMap-Mitwirkende · ODbL · Mapsforge · BRouter");
+        label(root,11,DriveUi.MUTED).setText("© OpenStreetMap-Mitwirkende · ODbL · Mapsforge · BRouter");
         map.setBuiltInZoomControls(false);
         MapControls.Drag drag = new MapControls.Drag();
         map.setOnTouchListener((v,e)->{

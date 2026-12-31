@@ -46,7 +46,7 @@ final class BuildingLayer extends Layer {
         canvas.rotate((float)-Math.toDegrees(angle),x,y);
         labels.setStrokeWidth(2.4f*scale);
         labels.setStyle(Paint.Style.STROKE);
-        labels.setColor(dark?0xff152337:0xfff9f7f4);
+        labels.setColor(dark?0xff1a1a1d:0xfff9f7f4);
         canvas.drawText(text,x,y+3*scale,labels);
         labels.setColor(dark?0xffffffff:0xff232c39);
         labels.setStyle(Paint.Style.FILL);
@@ -152,9 +152,9 @@ final class BuildingLayer extends Layer {
             LatLong v=w.latLongs[0][0];
             return sin*v.longitude*longitudeScale-cos*v.latitude;
         }));
-        int sun=night?0xff546f92:0xffbcb6af;
-        int shade=night?0xff1a304a:0xff958b82;
-        int front=night?0xff2e4969:0xffa89f95;
+        int sun=night?0xff535359:0xffbcb6af;
+        int shade=night?0xff242426:0xff958b82;
+        int front=night?0xff323236:0xffa89f95;
         for(Way way:visible){
             double height=tilted ? Math.min((zoom>=18?36:24)*scale,elevation(way.tags)*slope) : 0;
             float dx=(float)(-sin*height),dy=(float)(-cos*height);
@@ -199,18 +199,18 @@ final class BuildingLayer extends Layer {
                 // Soft contact shadow, distinct wall planes and a fine roof rim.
                 canvas.save();
                 canvas.translate(-dx+(float)(cos*height*.45),-dy-(float)(sin*height*.45));
-                ink.setColor(night?0x40020c1b:0x212a2621);
+                ink.setColor(night?0x40030305:0x212a2621);
                 canvas.drawPath(roof,ink);
                 canvas.translate((float)(-cos*height*.22),(float)(sin*height*.22));
-                ink.setColor(night?0x78020c1b:0x372a2621);
+                ink.setColor(night?0x78030305:0x372a2621);
                 canvas.drawPath(roof,ink);
                 canvas.restore();
-                edge.setColor(night?0xff152942:0xff857e75);
+                edge.setColor(night?0xff19191b:0xff857e75);
                 drawPlane(canvas,walls,front);
                 drawPlane(canvas,bright,sun);
                 drawPlane(canvas,shaded,shade);
-                edge.setColor(night?0xffa4bdd4:0xff9a938b);
-                drawPlane(canvas,roof,night?0xff607996:0xffddd8d1);
+                edge.setColor(night?0xff868690:0xff9a938b);
+                drawPlane(canvas,roof,night?0xff515156:0xffddd8d1);
             }
             if(zoom>=17)label(canvas,number(way.tags),boundsRoof.centerX(),boundsRoof.centerY(),scale,angle);
         }
