@@ -6,7 +6,7 @@ import java.util.*;
 final class Cockpit97 {
     // Keep saved vehicle indices stable. Only profiles without a selection use the new default.
     static final int[] colors={0xff62dcff,0xff87dfb6,0xffffcc83,0xffc7b5ff,0xfffc8cbb,0xff82e0d9,DriveUi.ACCENT};
-    static final String[] styles={"Ozean","Wald","Bernstein","Violett","Rosa","Türkis","Minze · Standard"};
+    static final String[] styles={"Ozean","Wald","Bernstein","Violett","Rosa","Türkis","Wie im Theme-Manager"};
     static int theme(Store db){
         int index=idx(db,"theme",colors.length-1);
         return index>=0 && index<colors.length?index:colors.length-1;

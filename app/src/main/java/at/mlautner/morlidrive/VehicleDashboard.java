@@ -2,8 +2,7 @@ package at.mlautner.morlidrive;
 
 /* JADX INFO: loaded from: classes.dex */
 final class VehicleDashboard {
-    static final int BG = DriveUi.BACKGROUND;
-    static final int BLUE = DriveUi.ACCENT;
+    private final DriveUi ui;
     static final int BOOST = -6;
     static final int PER_MINUTE = -5;
     static final int CONSUMPTION = -4;
@@ -38,6 +37,7 @@ final class VehicleDashboard {
 
     VehicleDashboard(MainActivity mainActivity, Store store, Runnable runnable) {
         this.activity = mainActivity;
+        ui=new DriveUi(mainActivity);
         this.store = store;
         this.back = runnable;
         load();
@@ -64,7 +64,7 @@ final class VehicleDashboard {
     }
 
     private android.widget.Button btn(String str, final Runnable runnable) {
-        return new DriveUi(activity).button(str,BLUE,false,runnable);
+        return ui.button(str,DriveUi.ACCENT,false,runnable);
     }
 
     private void load() {
@@ -186,7 +186,7 @@ final class VehicleDashboard {
         all=showAll;
         if(!store.obdMac().isEmpty())ObdClient.testForFiveMinutes();
         root=box(true);
-        root.setBackgroundColor(BG);
+        root.setBackground(ui.look.backdrop());
         root.setPadding(dp(6),dp(4),dp(6),0);
         android.widget.LinearLayout bar=box(false);
         bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -233,9 +233,8 @@ final class VehicleDashboard {
 
     private void styleTab(android.widget.Button button, boolean selected) {
         button.setSelected(selected);
-        button.setBackground(new DriveUi(activity).panel(selected?DriveUi.RAISED:PANEL,14,
-                0));
-        button.setTextColor(selected?BLUE:MUTED);
+        button.setBackground(selected?ui.selection(14):ui.panel(PANEL,14,0));
+        button.setTextColor(selected?ui.look.accent:MUTED);
     }
 
     private void rebuild() {
@@ -263,7 +262,7 @@ final class VehicleDashboard {
         regeneration=null;
         if(all){
             regeneration=text("",14,0xff9aebd2);
-            regeneration.setBackground(new DriveUi(activity).panel(0xff10332f,15,0xff2e6856));
+            regeneration.setBackground(ui.panel(0xff10332f,15,0xff2e6856));
             regeneration.setPadding(dp(10),dp(7),dp(10),dp(7));
             regeneration.setLineSpacing(dp(2),1);
             grid.addView(regeneration,-1,-2);
@@ -284,7 +283,7 @@ final class VehicleDashboard {
             details.setGravity(android.view.Gravity.START);
             details.setPadding(dp(14),dp(12),dp(14),dp(12));
             details.setLineSpacing(dp(4),1);
-            details.setBackground(new DriveUi(activity).panel(PANEL,18,0));
+            details.setBackground(ui.panel(PANEL,18,0));
             grid.addView(details,new android.widget.LinearLayout.LayoutParams(-1,-2));
             raw=text("",13,MUTED);
             raw.setGravity(android.view.Gravity.START);
@@ -630,8 +629,8 @@ final class VehicleDashboard {
             series=DriveService.history.series(profileId,tile.id);
             title=name(t.id);unitText=unit(t.id);
             accent=unitText.equals("°C")?0xffffbb72:
-                    unitText.equals("%")?0xff73e0bc:t.id==66?0xffc7afff:BLUE;
-            setBackground(new DriveUi(activity).panel(PANEL,18,0));
+                    unitText.equals("%")?0xff73e0bc:t.id==66?0xffc7afff:ui.look.accent;
+            setBackground(ui.panel(PANEL,18,0));
             if(t.id==47)setOnClickListener(v->Comfort.tank(activity,store,()->{
                 tank.recalc();
                 update();

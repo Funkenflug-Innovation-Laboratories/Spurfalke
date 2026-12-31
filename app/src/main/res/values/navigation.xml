@@ -1,4 +1,5 @@
 <resources>
+    <string name="nav_detailed_day">Detaillierte Tageskarte mit allen Symbolen</string>
     <string name="nav_delay">Wartezeit · %1$d Sekunden</string>
     <string name="nav_speed">%1$d×</string>
     <string name="nav_no_maps">Keine Karten installiert</string>

@@ -34,9 +34,15 @@ final class DriveUi {
     static final int RED = 0xffff8983;
 
     private final Context context;
+    final Appearance look;
 
     DriveUi(Context context) {
+        this(context,Appearance.load(context));
+    }
+
+    DriveUi(Context context,Appearance look) {
         this.context = context;
+        this.look = look;
     }
 
     int dp(int size) {
@@ -44,7 +50,7 @@ final class DriveUi {
     }
 
     int tint(int color) {
-        return color == ACCENT ? Palette.color(context,"menu",color) : color;
+        return color == ACCENT ? look.accent : color;
     }
 
     Drawable icon(int resource, int size, int color) {
@@ -106,11 +112,24 @@ final class DriveUi {
     }
 
     GradientDrawable panel(int color, int radius, int stroke) {
+        if(color==SURFACE || color==RAISED || color==OVERLAY){
+            int fill=color==RAISED?look.raised:look.surface;
+            if(look.glass)return glass(fill,radius,false);
+            color=fill;
+        }
         GradientDrawable background = new GradientDrawable();
-        background.setColor(color==SURFACE?Palette.color(context,"surface",color):color);
+        background.setColor(color==BACKGROUND?look.theme.base:color);
         background.setCornerRadius(dp(radius));
         if (stroke != Color.TRANSPARENT) background.setStroke(Math.max(1, dp(1)/2), stroke);
         return background;
+    }
+
+    private GradientDrawable glass(int fill,int radius,boolean bright){
+        return new Appearance.Glass(fill,look.accent,dp(radius),context.getResources().getDisplayMetrics().density,bright);
+    }
+
+    GradientDrawable selection(int radius){
+        return look.glass?glass(look.raised,radius,true):panel(RAISED,radius,0);
     }
 
     RippleDrawable pressable(int fill, int radius) {
@@ -122,7 +141,7 @@ final class DriveUi {
         accent=tint(accent);
         Button button = new Button(context);
         button.setStateListAnimator(null);
-        button.setBackground(pressable(selected ? accent : Palette.color(context,"surface",RAISED), 14));
+        button.setBackground(pressable(selected ? accent : RAISED, 14));
         button.setText(text);
         button.setTextColor(selected ? BACKGROUND : accent);
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -175,7 +194,7 @@ final class DriveUi {
         Button b = tile(label,icon,color,false,action);
         b.setTextColor(tint(color));
         b.setTextSize(11);
-        b.setBackground(pressable(active ? RAISED : Color.TRANSPARENT, 28));
+        b.setBackground(pressable(Color.TRANSPARENT, 28));
         b.setSelected(active);
         return b;
     }

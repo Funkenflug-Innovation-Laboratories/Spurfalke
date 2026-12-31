@@ -14,6 +14,7 @@ final class SettingsPanel {
     private final List<Group> items=new ArrayList<>();
     private final TextView empty;
     private Group current,open;
+    private Button themes;
     final EditText search;
 
     SettingsPanel(MainActivity a,Store db){
@@ -108,6 +109,19 @@ final class SettingsPanel {
             return found>0;
         }
     }
+    void themes(){
+        themes=ui.button(ThemeManager.TITLE,TEXT,false,()->{
+            if(owner.settingsAllowed())new ThemeManager(owner).show();
+        });
+        themes.setTextSize(17);
+        themes.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        themes.setMinHeight(ui.dp(58));
+        themes.setPadding(ui.dp(14),ui.dp(8),ui.dp(14),ui.dp(8));
+        themes.setBackground(ui.pressable(0,16));
+        themes.setCompoundDrawablePadding(ui.dp(12));
+        themes.setCompoundDrawablesRelative(ui.badge(R.drawable.ic_theme,ACCENT),null,ui.icon(R.drawable.ic_right,16,MUTED),null);
+        groups.addView(themes,-1,-2);
+    }
     void group(String name,int icon,int color){current=new Group(name,icon,color);items.add(current);}
     void action(String name,String tags,Runnable task){
         Button b=ui.button(name,TEXT,false,()->{if(owner.settingsAllowed())task.run();});
@@ -126,7 +140,8 @@ final class SettingsPanel {
     void filter(){
         String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
         summary.setVisibility(q.isEmpty()?View.VISIBLE:View.GONE);
-        boolean any=false;
+        boolean any=themes!=null && "theme-manager design glas matt farben animation bewegung tabwechsel oberfläche".contains(q);
+        if(themes!=null)themes.setVisibility(any?View.VISIBLE:View.GONE);
         for(Group g:items)any|=g.display(q);
         empty.setVisibility(any?View.GONE:View.VISIBLE);
     }

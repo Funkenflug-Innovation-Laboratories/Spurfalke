@@ -81,7 +81,7 @@ public final class ObdShareActivity extends Activity {
         LinearLayout body=ui.column();
         ui.add(body,ui.title(title,24,TEXT));
         ScrollView scroll=ui.scroll(body);
-        scroll.setBackgroundColor(BACKGROUND);
+        scroll.setBackground(ui.look.backdrop());
         scroll.setOnApplyWindowInsetsListener((v,insets)->{
             v.setPadding(ui.dp(16)+insets.getSystemWindowInsetLeft(),ui.dp(12)+insets.getSystemWindowInsetTop(),
                     ui.dp(16)+insets.getSystemWindowInsetRight(),ui.dp(12)+insets.getSystemWindowInsetBottom());
@@ -230,13 +230,13 @@ public final class ObdShareActivity extends Activity {
         for(int i=0;i<keys.length;i++){
             if(i%cols==0){row=ui.row();ui.add(body,row);}
             LinearLayout cell=ui.column();
-            cell.setBackground(ui.panel(SURFACE,14,BORDER));
+            cell.setBackground(ui.panel(SURFACE,18,0));
             cell.setPadding(ui.dp(10),ui.dp(10),ui.dp(10),ui.dp(10));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
             lp.setMargins(ui.dp(3),0,ui.dp(3),0);
             row.addView(cell,lp);
             cell.addView(ui.text(titles[i],13,MUTED));
-            TextView value=ui.title("–",i<2?32:23,i<2?GREEN:TEXT);
+            TextView value=ui.title("–",i<2?32:23,i<2?ACCENT:TEXT);
             cell.addView(value);
             if("tankPct".equals(keys[i])){
                 tankTest=ui.title("",14,AMBER);

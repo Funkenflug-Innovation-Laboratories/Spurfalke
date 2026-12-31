@@ -10,6 +10,7 @@ import android.widget.Button;
 /** Recenter control shared by the cockpit, fullscreen map and offline navigator. */
 final class CenterButton extends ImageButton {
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final int accent;
     Button compass;
 
     static CenterButton attach(FrameLayout parent, Runnable action, MapScene scene) {
@@ -26,7 +27,7 @@ final class CenterButton extends ImageButton {
         zero.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x28ffffff),ui.panel(DriveUi.OVERLAY,27,DriveUi.BORDER),null));
         zero.setCompoundDrawablesWithIntrinsicBounds(0,R.drawable.ic_nav,0,0);
-        zero.setTextColor(DriveUi.ACCENT);
+        zero.setTextColor(ui.look.accent);
         zero.setIncludeFontPadding(false);
         zero.setElevation(ui.dp(6));
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(ui.dp(54),ui.dp(54),Gravity.BOTTOM|Gravity.END);
@@ -62,7 +63,9 @@ final class CenterButton extends ImageButton {
 
     private CenterButton(FrameLayout parent) {
         super(parent.getContext());
-        setBackground(null);
+        DriveUi ui=new DriveUi(getContext());
+        accent=ui.look.accent;
+        setBackground(ui.pressable(DriveUi.OVERLAY,27));
         setElevation(6 * getResources().getDisplayMetrics().density);
         setContentDescription("GPS zentrieren · lang drücken für Kartenausrichtung");
         setTag("gps-center");
@@ -73,10 +76,7 @@ final class CenterButton extends ImageButton {
         float r = Math.min(getWidth(), getHeight()) / 2f;
         c.save();
         c.translate(getWidth()/2f, getHeight()/2f);
-        ink.setStyle(Paint.Style.FILL);
-        ink.setColor(isPressed() ? DriveUi.BORDER : DriveUi.OVERLAY);
-        c.drawCircle(0, 0, r, ink);
-        ink.setColor(isSelected() ? DriveUi.ACCENT : 0xffffffff);
+        ink.setColor(isSelected() ? accent : 0xffffffff);
         ink.setStrokeCap(Paint.Cap.ROUND);
         ink.setStrokeWidth(r * .10f);
         ink.setStyle(Paint.Style.STROKE);

@@ -1,5 +1,13 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.9 · Build 34
+
+Alle 222 Android-Unit-Tests und die separaten Java-Tests bestanden. Die neuen Tests prüfen die Vorschau, das Verwerfen und Speichern der Auswahl, individuelle Farben und schnelle Tabwechsel. Nach abgebrochenen Übergängen bleibt nur die zuletzt gewählte Seite sichtbar.
+
+Für die [Vorschauen](android-1.0.9/) liefen zusätzlich drei lokale Tests mit der Österreich-Karte und ein Test des Zweitdisplays. Der [animierte Tabwechsel](android-1.0.9/tabwechsel.gif) zeigt 52 Einzelbilder aus dem Android-Testlauf. Beim Zweitdisplay übernahm der Empfänger das Kartenbild des simulierten Cockpits mit Beispieldaten. Nach einem Offline-Paket verschwand das Kartenbild wieder. Der Test lief lokal ohne Bluetooth-Verbindung zu einem echten Fahrzeug. Zum Zeitpunkt des Tests war auf beiden Geräten 1.0.8 installiert.
+
+Android Lint meldete 0 Fehler und 88 Warnungen. Eine Warnung betrifft den fehlenden Standardkonstruktor von `TabDock` für die Layoutvorschau. Die App erzeugt die Leiste im Java-Code. Die Release-APK bestand die Prüfungen mit `apksigner` und `zipalign`. Paketname und Signaturzertifikat stimmen mit 1.0.8 überein.
+
 ## Android CAR 1.0.8 · Build 33
 
 Alle 220 Android-Unit-Tests und die separaten Java-Tests bestanden. Drei zusätzliche lokale Durchläufe mit einer Mapsforge-Karte von Österreich zeigten Graz bei Tag und bei Nacht im Hochformat sowie bei Nacht im Querformat. Die [Vorschauen](android-1.0.8/) stammen aus dem Android-Testlauf mit simulierten Fahrwerten.

@@ -47,7 +47,6 @@ public final class NavigationActivity extends Activity {
     private final Runnable tick=new Runnable(){
         public void run(){update();timer.postDelayed(this,1000);}
     };
-    private static final int BLUE=DriveUi.ACCENT;
     private void button(LinearLayout row,String title,int icon,int color,Runnable action){
         DriveUi ui = new DriveUi(this);
         Button b=ui.tile(title,icon,color,icon==R.drawable.ic_nav,action);
@@ -68,7 +67,7 @@ public final class NavigationActivity extends Activity {
         packs=new MapPacks(this);
         places=new Places(this);
         LinearLayout root=new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(DriveUi.BACKGROUND);
+        root.setOrientation(LinearLayout.VERTICAL);root.setBackground(Appearance.load(this).backdrop());
         setContentView(root);
         if(Edition.TRUCK)label(root,12,DriveUi.AMBER).setText(Edition.TRUCK_NOTICE);
         LinearLayout row=new LinearLayout(this);root.addView(row,-1,-2);
@@ -112,7 +111,7 @@ public final class NavigationActivity extends Activity {
         sign=GuidanceBar.createSign(this);
         int size=new DriveUi(this).dp(44);
         turnRow.addView(sign,size,size);banner.setText(R.string.nav_offline);
-        detail=label(root,14,BLUE);
+        detail=label(root,14,controls.look.accent);
         try{packs.profiles(this);}catch(IOException e){banner.setText("Fahrprofil fehlt");}
         map=OfflineBasemap.create(this);
         map.setTag("offline-map");
@@ -216,7 +215,7 @@ public final class NavigationActivity extends Activity {
         DriveUi ui=new DriveUi(this);
         LinearLayout list=ui.column();
         ScrollView scroll=ui.scroll(list);
-        scroll.setBackgroundColor(DriveUi.BACKGROUND);
+        scroll.setBackground(Appearance.load(this).backdrop());
         AlertDialog dialog=new DriveDialog(this).setView(scroll).create();
         ui.add(list,ui.title("Kartenmanager",22,DriveUi.TEXT));
         ui.add(list,ui.text(String.format(Locale.GERMAN,"%.1f GB frei · %d Karten",packs.root.getUsableSpace()/1073741824d,packs.files(".map").length),14,DriveUi.MUTED));

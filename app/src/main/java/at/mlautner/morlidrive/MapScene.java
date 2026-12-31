@@ -15,6 +15,7 @@ import at.mlautner.morlidrive.OfflineBasemap.Style;
 
 final class MapScene extends FrameLayout implements SensorEventListener {
     private final MapView map;
+    private final DriveUi ui;
     private final SharedPreferences prefs;
     private final SensorManager sensors;
     private final Sensor light;
@@ -398,7 +399,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         DriveUi ui=new DriveUi(context);
         LinearLayout box=ui.column();
         box.setPadding(ui.dp(16),ui.dp(8),ui.dp(16),ui.dp(16));
-        box.setBackgroundColor(DriveUi.BACKGROUND);
+        box.setBackground(ui.look.backdrop());
         ScrollView scroll=new ScrollView(context);
         scroll.addView(box);
         AlertDialog dialog=new DriveDialog(context).setView(scroll).create();
@@ -424,7 +425,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
             }));
         }
         CheckBox details=new CheckBox(context);
-        details.setText("Detaillierte Tageskarte mit allen Symbolen");
+        details.setText(R.string.nav_detailed_day);
         details.setTextColor(DriveUi.TEXT);
         details.setMinHeight(ui.dp(48));
         details.setChecked(p.getBoolean("detailedDay",false));
@@ -472,10 +473,10 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         automatic=new MapZoom(map,renderer instanceof AheadTiles?(AheadTiles)renderer:null);
         addView(map,-1,-1);
         arrow=new VehicleArrow(getContext());
-        int side=new DriveUi(getContext()).dp(56);
+        ui=new DriveUi(getContext());
+        int side=ui.dp(56);
         arrow.setVisibility(GONE);
         addView(arrow,side,side);
-        DriveUi ui=new DriveUi(getContext());
         street=ui.title("",14,DriveUi.TEXT);
         street.setBackground(ui.panel(DriveUi.OVERLAY,12,DriveUi.BORDER));
         street.setPadding(ui.dp(10),ui.dp(5),ui.dp(10),ui.dp(5));
@@ -727,7 +728,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     }
     @Override protected void onMeasure(int widthSpec,int heightSpec) {
         super.onMeasure(widthSpec,heightSpec);
-        if(street.getVisibility()==VISIBLE)street.measure(MeasureSpec.makeMeasureSpec(Math.max(1,getMeasuredWidth()-new DriveUi(getContext()).dp(144)),MeasureSpec.AT_MOST),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
+        if(street.getVisibility()==VISIBLE)street.measure(MeasureSpec.makeMeasureSpec(Math.max(1,getMeasuredWidth()-ui.dp(144)),MeasureSpec.AT_MOST),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
         // Expand the tile surface in both directions around the stable screen pivot.
         int height=getMeasuredHeight(),cy=anchor(height);
         int extent=surfaceHeight(height,cy,barHeight(upperBar,false),below(false),tilted);
@@ -759,7 +760,7 @@ final class MapScene extends FrameLayout implements SensorEventListener {
         int r=arrow.getLayoutParams().width/2;
         arrow.layout(w/2-r,cy-r,w/2+r,cy+r);
         if(street.getVisibility()==VISIBLE){
-            int d=new DriveUi(getContext()).dp(8),edge=h-d*3;
+            int d=ui.dp(8),edge=h-d*3;
             street.layout(d,edge-street.getMeasuredHeight(),Math.min(w-d*9,d+street.getMeasuredWidth()),edge);
         }
         ribbon.layout(0,0,w,ribbon.getMeasuredHeight());

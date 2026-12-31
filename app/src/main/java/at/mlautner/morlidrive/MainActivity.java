@@ -32,9 +32,9 @@ public final class MainActivity extends android.app.Activity {
     private long lastWarningCheck;
     private DriveMap map;
     private MarkerSettings markerSettings;
-    private android.widget.LinearLayout navigationBar;
+    private TabDock navigationBar;
     private android.widget.TextView odo;
-    private android.widget.FrameLayout pages;
+    private PageStack pages;
     private CockpitActions shortcuts;
     private SpeedDial speed;
     private Cockpit97 layout97;
@@ -102,11 +102,10 @@ public final class MainActivity extends android.app.Activity {
         this.vehicle = new VehicleDashboard(this, this.store, new MainActivity$$ExternalSyntheticLambda21(this));
         this.kiosk = Boolean.parseBoolean(this.store.get("immersive", "true"));
         android.widget.LinearLayout linearLayoutColumn = this.ui.column();
-        linearLayoutColumn.setBackgroundColor(DriveUi.BACKGROUND);
-        android.widget.FrameLayout frameLayout = new android.widget.FrameLayout(this);
-        this.pages = frameLayout;
-        linearLayoutColumn.addView(frameLayout, new android.widget.LinearLayout.LayoutParams(-1, 0, 1.0f));
-        this.navigationBar = this.ui.row();
+        linearLayoutColumn.setBackground(ui.look.backdrop());
+        pages = new PageStack(this);
+        linearLayoutColumn.addView(pages, new android.widget.LinearLayout.LayoutParams(-1, 0, 1.0f));
+        navigationBar = new TabDock(this,ui);
         linearLayoutColumn.addView(this.navigationBar, new android.widget.LinearLayout.LayoutParams(-1, -2));
         setContentView(linearLayoutColumn);
         comfort=new Comfort(this,linearLayoutColumn);
@@ -189,28 +188,10 @@ public final class MainActivity extends android.app.Activity {
             ((android.view.inputmethod.InputMethodManager) getSystemService(android.view.inputmethod.InputMethodManager.class)).hideSoftInputFromWindow(currentFocus.getWindowToken(), 0);
             currentFocus.clearFocus();
         }
-        for (int childCount = this.pages.getChildCount() - 1; childCount >= 0; childCount--) {
-            android.view.View childAt = this.pages.getChildAt(childCount);
-            if (childAt != this.drivePage && childAt != view) {
-                this.pages.removeViewAt(childCount);
-            }
-        }
-        android.view.View view2 = this.drivePage;
-        if (view2 != null) {
-            view2.setVisibility(view == view2 ? android.view.View.VISIBLE : android.view.View.GONE);
-        }
-        if (view.getParent() == null) {
-            this.pages.addView(view, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        }
-        if(view!=drivePage || !driveShown){
-            view.animate().cancel();
-            view.setAlpha(1);view.setTranslationY(0);
-            if(pages.isLaidOut() && pages.isAttachedToWindow() && android.animation.ValueAnimator.areAnimatorsEnabled()){
-                view.setAlpha(.82f);view.setTranslationY(dp(4));
-                view.animate().alpha(1).translationY(0).setDuration(180)
-                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-            }
-        }
+        int duration=ui.look.duration();
+        boolean tabs=this.area!=Area.INTRO && area!=Area.INTRO && backAction==null && runnable==null;
+        int direction=tabs?Integer.compare(area.ordinal(),this.area.ordinal()):0;
+        pages.show(view,drivePage,direction,duration);
         view.requestFocus();
         this.driveShown = view == this.drivePage;
         boolean compact=driveShown && getResources().getConfiguration().orientation==
@@ -266,6 +247,7 @@ public final class MainActivity extends android.app.Activity {
             }
             navigationBar.addView(shortcutsBar,0,new LinearLayout.LayoutParams(0,-2,1));
         }
+        navigationBar.select(area==Area.INTRO?-1:area.ordinal(),duration);
         immersive();
     }
 
@@ -310,6 +292,12 @@ public final class MainActivity extends android.app.Activity {
 
     void showSettings(String str, android.widget.LinearLayout linearLayout) {
         show(MainActivity.Area.SETTINGS, page(str, linearLayout, new MainActivity$$ExternalSyntheticLambda0(this)), new MainActivity$$ExternalSyntheticLambda0(this));
+    }
+
+    void showThemeManager(LinearLayout content){
+        showSettings(ThemeManager.TITLE,content);
+        // The working preview has its own dock. Keep the two sets of tabs unambiguous.
+        navigationBar.setVisibility(View.GONE);
     }
 
     void openTaxometer(){
@@ -370,7 +358,6 @@ public final class MainActivity extends android.app.Activity {
     private View buildDrive() {
         boolean portrait = getResources().getConfiguration().orientation == 1;
         LinearLayout root = ui.column();
-        root.setBackgroundColor(DriveUi.BACKGROUND);
         int inset=dp(portrait?9:6);
         root.setPadding(inset,0,inset,0);
         LinearLayout header = ui.row();
@@ -441,7 +428,7 @@ public final class MainActivity extends android.app.Activity {
         });
         if(Edition.OBD)speed.setOnLongClickListener(v -> {openObdStatus();return true;});
         speed.setTooltipText(Edition.OBD?"GPS-Details · für OBD gedrückt halten":"GPS-Details");
-        speed.accent=Palette.color(this,"gps",layout97.accent);
+        speed.accent=Palette.color(this,"gps",layout97.accent==DriveUi.ACCENT?ui.look.theme.accent:layout97.accent);
         speed.dual=Edition.OBD && Palette.prefs(this).getBoolean("dual",true);
         speed.stacked=!portrait;
         LinearLayout readings=ui.column();
@@ -797,6 +784,7 @@ public final class MainActivity extends android.app.Activity {
     }
 
     private void resetDrivePage() {
+        pages.finishTransition();
         android.view.View view = this.drivePage;
         if (view != null) {
             this.pages.removeView(view);
@@ -1211,6 +1199,7 @@ public final class MainActivity extends android.app.Activity {
             return;
         }
         SettingsPanel panel=new SettingsPanel(this,store);
+        panel.themes();
         panel.group("Fahrzeug und Tank",Edition.VEHICLE_ICON,DriveUi.GREEN);
         panel.action("Profil und Kilometerstand","kennzeichen tacho",this::vehicleSettings);
         panel.action("Fahrzeuge wechseln oder hinzufügen","profil",new MainActivity$$ExternalSyntheticLambda16(this));
@@ -1515,13 +1504,7 @@ public final class MainActivity extends android.app.Activity {
     /* synthetic */ void m34lambda$editShortcuts$31$atmlautnermorlidriveMainActivity(java.util.ArrayList arrayList) {
         if (settingsAllowed()) {
             this.shortcuts.save(arrayList);
-            android.view.View view = this.drivePage;
-            if (view != null) {
-                this.pages.removeView(view);
-            }
-            this.drivePage = null;
-            if (map!=null) map.release();
-            map=null;
+            resetDrivePage();
             setup();
         }
     }

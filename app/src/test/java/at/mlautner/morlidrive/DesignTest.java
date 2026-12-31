@@ -114,4 +114,66 @@ public class DesignTest {
             assertEquals(0xff82e0d9,new Cockpit97(db).accent);
         }
     }
+
+    @Test public void previewIsLocalUntilAppliedAndIndividualColorsSurvive()throws Exception{
+        android.content.Context context=RuntimeEnvironment.getApplication();
+        Palette.prefs(context).edit().putInt("route",3).putInt("gps",4).apply();
+        try(Store db=new Store(context)){
+            db.set("intro_seen","true");
+            db.set("offline_only","true");
+            try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).create().start()){
+                MainActivity screen=controller.get();
+                View root=screen.findViewById(android.R.id.content);
+                screen.setup();
+                button(root,"Theme-Manager").performClick();
+                render(root,390,844,"themes");
+                assertTrue(button(root,"Minze").isSelected());
+                button(root,"Flieder").performClick();
+                button(root,"Kurz").performClick();
+                render(root,390,844,"lilac");
+                assertTrue(button(root,"Flieder").isSelected());
+                assertEquals(Appearance.Theme.MINT,Appearance.load(context).theme);
+                button(root,"‹ Zurück").performClick();
+                button(root,"Theme-Manager").performClick();
+                assertTrue(button(root,"Minze").isSelected());
+                button(root,"Aprikose").performClick();
+                button(root,"Matt").performClick();
+                button(root,"Aus").performClick();
+                render(root,320,660,"compact-themes");
+                button(root,"Übernehmen").performClick();
+                Appearance applied=Appearance.load(context);
+                assertEquals(Appearance.Theme.APRICOT,applied.theme);
+                assertFalse(applied.glass);
+                assertEquals(0,applied.duration());
+                assertEquals(4,Palette.prefs(context).getInt("gps",0));
+                assertEquals(3,Palette.prefs(context).getInt("route",0));
+            }
+        }
+    }
+
+    @Test public void interruptedTabChangesLeaveOnlyTheLatestPageVisible(){
+        android.app.Activity activity=Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        PageStack pages=new PageStack(activity);
+        activity.setContentView(pages);
+        View drive=new View(activity),fuel=new View(activity),settings=new View(activity);
+        pages.show(drive,drive,0,0);
+        pages.layout(0,0,390,700);
+        for(int i=0;i<5;i++){
+            pages.show(fuel,drive,1,340);
+            pages.show(settings,drive,1,340);
+            pages.show(drive,drive,-1,340);
+            pages.finishTransition();
+            assertEquals(1,pages.getChildCount());
+            assertEquals(View.VISIBLE,drive.getVisibility());
+            assertEquals(1,drive.getAlpha(),0);
+            assertEquals(0,drive.getTranslationX(),0);
+            assertEquals(1,drive.getScaleX(),0);
+            assertNull(fuel.getParent());
+            assertNull(settings.getParent());
+        }
+        pages.show(settings,drive,1,0);
+        assertEquals(View.GONE,drive.getVisibility());
+        assertEquals(View.VISIBLE,settings.getVisibility());
+        assertEquals(1,settings.getAlpha(),0);
+    }
 }
