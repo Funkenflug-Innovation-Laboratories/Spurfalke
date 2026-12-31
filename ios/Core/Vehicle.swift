@@ -6,7 +6,8 @@ struct VehicleModel: Codable, Identifiable {
     let source: URL
 
     static func suggestion(for vin: String) -> String? {
-        let v = vin.uppercased()
+        let v = vin.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard v.utf8.count == 17 else { return nil }
         guard v.range(of: "^WVWZZZAUZ[A-HJ-NPR-Z0-9]{2}[0-9]{6}$", options: .regularExpression) != nil,
               let serial = Int(v.suffix(6)) else { return nil }
         return serial >= 500000 ? "golf7-variant" : "golf7"
@@ -24,6 +25,10 @@ struct Tank {
         percent = litres/c*100
     }
     static func number(_ value: String) -> Double? {
-        Double(value.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "."))
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".")
+        guard text.range(of: #"^[0-9]+(?:\.[0-9]+)?$"#, options: .regularExpression) != nil,
+              let number = Double(text), number.isFinite else { return nil }
+        return number
     }
 }

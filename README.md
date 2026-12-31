@@ -1,6 +1,12 @@
-# Spurfalke
+# Spurfalke CAR für iPhone · 1.0.3 (26)
 
-Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Der [iPhone-Prototyp](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
+[Installation in Xcode](ios/README.md) · [Bedienung](ios/CAR.md) · [Prüfläufe](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/actions/workflows/ios.yml?query=branch%3Arelease%2Fios)
+
+Dieser Branch enthält den iOS-Quellstand für CAR ab iOS 17. Für die Installation auf einem iPhone ist eine Apple-Signatur erforderlich.
+
+## Spurfalke für Android
+
+Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Editionen speichern Fahrzeuge, Fahrten und Karten getrennt. Die [iPhone-Version](ios/README.md) nutzt [denselben Fahrzeugkatalog](vehicles/catalog.json).
 
 **Welche Version soll ich installieren?** Für einen Pkw nimm die **CAR-APK** aus der Tabelle. Für Navigation und Fahrtenbuch reicht das Smartphone. Für Live-Daten aus dem Auto brauchst du zusätzlich einen passenden OBD-II-Adapter.
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Spurfalke CAR liest auf deinen Wunsch Belege aus Paperless oder überträgt eine von dir ausgewählte Fahrt an deinen Dawarich-Server im lokalen Netzwerk.</string>
+    <key>NSMotionUsageDescription</key>
+    <string>Spurfalke CAR nutzt Kompass und Gyroskop für die Kalibrierung der Halterung und die Fahrtrichtung auf der Karte.</string>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>location</string>
+    </array>
+</dict>
+</plist>

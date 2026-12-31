@@ -1,0 +1,4 @@
+*.sh text eol=lf
+*.py text eol=lf
+Resources/*.json text eol=lf
+Resources/*.bin binary
