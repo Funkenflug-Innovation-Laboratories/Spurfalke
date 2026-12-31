@@ -23,8 +23,11 @@ final class VwCluster {
         Fuel next(){return ordinal()+1<values().length?values()[ordinal()+1]:null;}
     }
     private Fuel source=Fuel.CLUSTER;
-    private long nextTank,nextOil;
-    private int oilMisses;
+    private long nextTank,nextOil,nextRange;
+    private boolean directedTank;
+    private String rangeState="",probeState="";
+    Reading range,tankProbe;
+    private int oilMisses,shortEngineReplies;
     Reading tank,oil;
     Reading injection;
     private long nextInjection;
@@ -34,8 +37,14 @@ final class VwCluster {
     String status(){
         if(!problem.isEmpty())return problem;
         java.util.List<String> parts=new java.util.ArrayList<>();
-        for(String part:new String[]{fuelState,oilState,injectionState})if(!part.isEmpty())parts.add(part);
+        for(String part:new String[]{fuelState,rangeState,oilState,injectionState,probeState})if(!part.isEmpty())parts.add(part);
         return parts.isEmpty()?"":"VW · "+String.join(" · ",parts);
+    }
+
+    String tankStatus(){
+        if(!problem.isEmpty())return problem;
+        if(!(capacity>0))return "Für VW-Literwerte fehlt das Tankvolumen.";
+        return fuelState;
     }
 
     private static String missing(String response){
@@ -63,10 +72,12 @@ final class VwCluster {
         final double value;
         final long at;
         final String label;
-        Reading(double value,long at,String label){
-            this.value=value;this.at=at;this.label=label;
+        private final long lifetime;
+        Reading(double value,long at,String label){this(value,at,label,15000);}
+        Reading(double value,long at,String label,long lifetime){
+            this.value=value;this.at=at;this.label=label;this.lifetime=lifetime;
         }
-        boolean fresh(long now){return now>=at && now-at<=15000;}
+        boolean fresh(long now){return now>=at && now-at<=lifetime;}
     }
 
     static int readByte(String reply,String did){
@@ -128,10 +139,29 @@ final class VwCluster {
         return matched?"Block "+bytes+"/"+length+" Byte":missing(reply);
     }
 
-    // Only advance after an explicit "request out of range". Do not switch
-    // addresses on a timeout, invalid value or refused access.
+    // Apart from an explicit "request out of range", only a repeated positive
+    // 100C reply of a different width can select the cluster fallback.
     private void readFuel(Link link,long now)throws IOException{
         String ecu=source.engine?"7E8":"77E";
+        // The functional 7DF request can go unanswered. Try the same standard
+        // PID once on the selected engine address before its UDS alternative.
+        if(golfTdi && source==Fuel.PERCENT){
+            String reply=link.send("012F");
+            double pct=directedPercent(reply);
+            if(Double.isFinite(pct)){
+                directedTank=true;
+                tank=new Reading(pct,now,"OBD 2F · VW-Motorsteuergerät");
+                fuelState="Tank 2F direkt gelesen";
+                nextTank=now+7000;
+                return;
+            }
+            if(directedTank){
+                nextTank=now+5000;
+                fuelState="Tank 2F direkt · keine Antwort";
+                return;
+            }
+            probeState="2F direkt ohne Messwert";
+        }
         String answer=link.send("22"+source.did);
         if(source==Fuel.CLUSTER && unsupported(answer,ecu)){
             source=Fuel.CLUSTER_FINE;
@@ -144,13 +174,37 @@ final class VwCluster {
             return;
         }
         int raw=source==Fuel.DASH_VOLUME?dashVolume(answer):readValue(answer,source.did,source.bytes,ecu);
+        if(source==Fuel.ENGINE_FINE){
+            // Some ECUs answer this DID with one byte. Its unit is unknown.
+            // Never interpret that byte as a percentage or as litres.
+            String one=answer.trim().toUpperCase(Locale.ROOT).replaceFirst("^22100C[\\r\\n]+","");
+            if(raw<0 && !one.contains("\r") && !one.contains("\n") && readValue(one,"100C",1,ecu)>=0){
+                fuelState="Tank 100C · 1 statt 2 Datenbytes";
+                probeState="100C kurz";
+                if(++shortEngineReplies>=2 && tank==null){
+                    source=Fuel.DASH_VOLUME;
+                    nextTank=now+1200;
+                }else nextTank=now+30000;
+                return;
+            }
+            shortEngineReplies=0;
+        }
+        // On the Golf VII TDI this field can alternate between 6400 and
+        // 6464. Even an in-bounds value is not proof of the layout or units.
+        if(golfTdi && source==Fuel.DASH_VOLUME){
+            tankProbe=raw>=0 && raw<65535?new Reading(raw,now,"22B0",45000):null;
+            fuelState=tankProbe==null?"Tank 22B0 · kein Prüfwert":
+                    String.format(Locale.ROOT,"Tank 22B0 · Einheit offen (%04X)",raw);
+            nextTank=now+30000;
+            return;
+        }
         double scaled=raw/(double)source.divisor;
         boolean percent=source==Fuel.PERCENT;
         boolean valid=raw>=0 && (percent || raw<(source.bytes==1?255:65535) && scaled<=capacity);
         if(valid){
             String label=percent?"VW-Motorsteuergerät":source==Fuel.CLUSTER?raw+" l · VW":
                     String.format(Locale.GERMANY,"%.1f l · VW",scaled);
-            tank=new Reading(percent?100*scaled:100*scaled/capacity,now,label);
+            tank=new Reading(percent?100*scaled:100*scaled/capacity,now,label,source==Fuel.DASH_VOLUME?40000:15000);
         }
         boolean block=source==Fuel.DASH_VOLUME;
         fuelState="Tank "+source.did+" "+(valid?"gelesen":raw==65535?"nicht verfügbar":
@@ -159,15 +213,36 @@ final class VwCluster {
         nextTank=now+(valid?(block?30000:7000):60000);
     }
 
+    static double directedPercent(String reply){
+        String s=reply.trim().toUpperCase(Locale.ROOT).replaceFirst("^012F[\\r\\n]+","");
+        if(s.contains("\r") || s.contains("\n"))return Double.NaN;
+        s=s.replaceAll("\\s","");
+        if(s.startsWith("7E8"))s=s.substring(3);
+        s=ObdCodec.singleFrame(s,"412F");
+        return s.matches("412F[0-9A-F]{2}")?Integer.parseInt(s.substring(4),16)*100d/255:Double.NaN;
+    }
+
+    private void readRange(Link link,long now)throws IOException{
+        String answer=link.send("222294");
+        int km=readValue(answer,"2294",2,"77E");
+        boolean valid=km>=0 && km<=2000;
+        if(valid)range=new Reading(km,now,"VW-Kombiinstrument",40000);
+        rangeState="Reichweite 2294 "+(valid?"gelesen":km>=0?"ungültig":missing(answer));
+        nextRange=unsupported(answer,"77E")?Long.MAX_VALUE:now+(valid?30000:60000);
+    }
+
     // Re-check the protocol on each connection. Never issue a diagnostic
     // request before both CAN addresses have been acknowledged by the ELM.
     void reconnect(){
         checked=unavailable=false;
         source=Fuel.CLUSTER;
         problem=fuelState=oilState="";
-        tank=oil=null;
+        tank=oil=range=tankProbe=null;
+        directedTank=false;
+        rangeState=probeState="";
+        nextRange=0;
         injection=null;injectionState="";nextInjection=0;
-        oilMisses=0;
+        oilMisses=shortEngineReplies=0;
         nextTank=nextOil=0;
     }
 
@@ -209,7 +284,8 @@ final class VwCluster {
     void poll(Link link,long now,boolean needTank,boolean needOil)throws IOException{
         boolean fuel=needTank && source!=null && capacity>0 && now>=nextTank;
         boolean temp=needOil && now>=nextOil;
-        if(unavailable || !(fuel || temp))return;
+        boolean distance=golfTdi && now>=nextRange;
+        if(unavailable || !(fuel || temp || distance))return;
         if(!checked){
             checked=true;
             if(!link.send("ATDPN").trim().matches("(?i)A?6")){
@@ -242,6 +318,7 @@ final class VwCluster {
                 manualFlow=true;
             }
             if(fuel)readFuel(link,now);
+            if(distance && !engine && !manualFlow)readRange(link,now);
             if(temp && !engine && !manualFlow){
                 String answer=link.send("22202F");
                 int degrees=readByte(answer,"202F")-58;
@@ -249,7 +326,9 @@ final class VwCluster {
                 if(valid)oil=new Reading(degrees,now,"VW-Kombiinstrument");
                 oilState="Öl "+(valid?"gelesen":missing(answer));
                 oilMisses=valid?0:oilMisses+1;
-                nextOil=now+(valid?4000:oilMisses<=2 && oil!=null?2000:60000);
+                // The cluster may wake after the engine, even when this is
+                // the first oil reading of a newly established connection.
+                nextOil=now+(valid?4000:oilMisses<=2 && !unsupported(answer,"77E")?2000:60000);
             }
         }finally{
             // If restoration fails, reconnect with ATZ before any Mode 01 poll.

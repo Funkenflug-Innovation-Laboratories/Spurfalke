@@ -10,7 +10,7 @@ Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Edition
 
 | Signierte APK | Einsatz |
 | --- | --- |
-| [CAR 1.0.3](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.3/Spurfalke-CAR-1.0.3.apk) | Pkw mit GPS und optionalem OBD-Adapter |
+| [CAR 1.0.7](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.7/Spurfalke-CAR-1.0.7.apk) | Pkw mit GPS und optionalem OBD-Adapter |
 | [Motorcycle 1.0.1](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/Spurfalke-Motorcycle-1.0.1.apk) | GPS und Tankbuch ohne Bluetooth-OBD |
 | [LKW 1.0.1](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/Spurfalke-LKW-1.0.1.apk) | Testversion mit GPS und Standard-OBD |
 
@@ -18,7 +18,21 @@ Alle Editionen nutzen das Pkw-Profil. Die Routenplanung prüft keine Lkw-Beschr�
 
 Mit **0°** richtest du die Karte in Fahrtrichtung aus. Die Karte hält die Position beim Einblenden der Leisten. CAR fragt fehlende Tank- und Ölwerte erneut ab. Welche Werte ankommen, hängt vom Fahrzeug und vom OBD-Adapter ab.
 
-[Versionshinweise](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.3) · [SHA-256 CAR](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.3/SHA256SUMS.txt) · [SHA-256 Motorcycle und LKW](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/SHA256SUMS.txt) · [Testergebnisse](docs/PRUEFUNG.md) · [Alle Releases](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)
+[Versionshinweise](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.7) · [SHA-256 CAR](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.7/SHA256SUMS.txt) · [SHA-256 Motorcycle und LKW](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/SHA256SUMS.txt) · [Testergebnisse](docs/PRUEFUNG.md) · [Alle Releases](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)
+
+## Android CAR 1.0.7 · Build 32
+
+Im Cockpit und in der Tankkachel steht der zweite Prozentwert beim Golf VII Diesel direkt bei der Schätzung. **Test** zeigt, was der frische Prüfwert 22B0 bedeuten würde, falls das Feld Milliliter enthält. Die Einheit ist unbestätigt. **Ref.** kennzeichnet eine feste Testmenge. Im Tankmenü lässt sie sich pro Fahrzeug in Litern eingeben oder löschen. Mit aktivierter VW-Abfrage erscheint die Referenz, solange kein gültiger Prüfwert vorliegt. Ein Tipp auf die Tankanzeige zeigt die Differenz in Prozentpunkten (Vergleichswert minus Schätzung).
+
+Tankstand und Restreichweite sind zusammen sichtbar. `≈` kennzeichnet Schätzungen. Die Reichweite verwendet den gemeldeten Füllstand oder die Schätzung anhand von Tankdaten und Durchschnittsverbrauch. Beide Vergleichswerte bleiben aus der Berechnung heraus. Ein aktueller Reichweitenwert aus dem Kombiinstrument hat Vorrang.
+
+Nach dem Einschalten der Zündung holt die App fehlende Teile der OBD-Sensorliste nach. Sobald das Fahrzeug wieder Messwerte liefert, läuft die Erkennung zwischen den normalen Abfragen weiter. Bei wiederholten Fehlschlägen steigt die Wartezeit von zwei auf höchstens 16 Sekunden.
+
+Unter **Taxometer → Verbrauch vergleichen** stehen die aktuellen Messungen und Schätzungen getrennt von den abgeschlossenen Fahrten. Ab 5 km/h laut OBD zeigt die App auch l/100 km. Ein Strich steht für einen fehlenden Wert.
+
+Unter **Einstellungen → OBD und Sensoren → OBD teilen und Zweitdisplay** stehen sechs Plätze für gekoppelte Geräte bereit. Das Kartenbild lässt sich je Platz gesondert aktivieren. Hinten genügt auf dem Willkommensbildschirm **Als Zweitdisplay öffnen**. [Anleitung und Bluetooth-API für andere Apps](docs/BLUETOOTH-API.md)
+
+Beim Golf VII Diesel mit aktivierter VW-Option versucht die App auch 01 2F direkt am Motorsteuergerät und [22 2294 für die Restreichweite](https://pelican.clutch.engineering/cars/volkswagen/golf/parameters) am Kombiinstrument. Die Unterstützung variiert je nach Baujahr. Vor dem Tanken im Stand **Prüfwert vor dem Tanken merken** wählen und hinterher bei einem frischen Wert die Differenz mit dem Beleg vergleichen. Bei ausbleibender erster Öltemperatur aus dem Kombiinstrument wiederholt die App die Abfrage kurz hintereinander, sofern das Steuergerät die Kennung nicht ausdrücklich abgelehnt hat.
 
 ## Android CAR 1.0.3 · Build 25
 
@@ -40,9 +54,9 @@ Bei einem kurzen Sicherungspasswort erzeugt die App einmalig einen zusätzlichen
 
 - **MorliDrive 0.7.0** und die **0.9.x-Testreihe** gehören zum [Vorgängerprojekt](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive). Die Markierung „Latest“ auf GitHub gilt jeweils für das einzelne Repository.
 - **Spurfalke ab 1.0.0** hat eigene App-Kennungen. Wer neu einsteigt, kann die APK oben direkt installieren.
-- Wer **CAR 1.0.3 (Build 25)** bereits als Vorabversion installiert hat, verwendet dieselbe APK und muss sie nicht erneut installieren.
+- Wer **CAR 1.0.7 (Build 32)** bereits installiert hat, verwendet dieselbe APK und muss sie nicht erneut installieren.
 
-**Frühere Versionen** · [1.0.0 Build 2 mit APKs](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0%2B2) · [1.0.0 Build 1 als Quellstand](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0) · [MorliDrive und Spurfalke Lab bis 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive)
+**Frühere Versionen** · [CAR 1.0.3](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.3) · [1.0.0 Build 2 mit APKs](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0%2B2) · [1.0.0 Build 1 als Quellstand](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0) · [MorliDrive und Spurfalke Lab bis 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive)
 
 ## Wechsel von der Android-Testversion
 
@@ -147,6 +161,6 @@ Nach dem ersten Abruf aktualisiert **Tanken** eine mehr als sechs Stunden alte P
 - **Fahrten → Fahrt ansehen → OBD-Auswertung und CSV** zeigt für die laufende Fahrt einen Zwischenstand beim Öffnen. Die Übersicht zählt GPS-Punkte mit mindestens einem OBD-Wert für die gesamte Fahrt und separat ab 3 km/h laut GPS. Dazu kommt die Anzahl pro Sensor. Liegt bei der Verarbeitung eines GPS-Punkts bereits ein neuerer Messwert vor, kann die App die unmittelbar vorherige Antwort verwenden. Die Messung muss vor oder genau am GPS-Zeitpunkt liegen und darf höchstens fünf Sekunden alt sein. Der CSV-Export ist nach Fahrtende verfügbar.
 - Zusätzlich zu den 88 Standardwerten im Katalog zeigt die Live-Ansicht unter den Kacheln je nach Fahrzeug weitere Angaben. Dazu gehören die Regeneration des Partikelfilters, einzelne Temperaturen von Abgas, Ladeluftkühler und Kühlmittel sowie Angaben zu den Lambdasonden und OBD-Prüfungen. Die [Aufteilung der Sensorfelder](https://pelican.clutch.engineering/cars/volkswagen/golf/parameters) berücksichtigt die vom Fahrzeug gemeldeten Sensoren. Die ursprünglichen Hexdaten stehen darunter.
 - Die VW-Option verwendet am Kombiinstrument (714 → 77E) die [Leseabfragen für Tank und Öl](https://vwts.ru/forum/topic/245945/) 22 2206 in Litern und 22 202F mit einem Offset von −58 °C. Meldet das Kombiinstrument 2206 als nicht verfügbar (7F 22 31), prüft die App zusätzlich [22 229A in Achtellitern](https://pelican.clutch.engineering/cars/volkswagen/jetta/parameters). Die Unterstützung variiert je nach Fahrzeug. Die App setzt die [ELM327-Adressierung](https://www.elmelectronics.com/wp-content/uploads/2016/07/ELM327DS.pdf) danach zurück. VW-Werte fließen nur in die Anzeige und den Live-Verlauf ein. Die Rohdaten und die Messwertspalten im Fahrtenbuch bleiben den Standardabfragen vorbehalten.
-- Nur nach einer ausdrücklichen Antwort 7F 22 31 wechselt die App jeweils zum nächsten Tankwert. Es folgen die [Motorsteuergerät-Abfragen](https://pelican.clutch.engineering/cars/volkswagen/jetta/parameters) 22 F42F, 22 14B4 und 22 24FC (7E0 → 7E8) sowie [22 100C am Motor und 22 22B0 am Kombiinstrument](https://pelican.clutch.engineering/cars/seat/arona/parameters). Diese Kennungen sind für einzelne Modelle dokumentiert. Die Verfügbarkeit und Bedeutung können je nach Steuergerät abweichen.
+- Nach der Antwort 7F 22 31 prüft die App jeweils den nächsten Tankwert. Es folgen die [Motorsteuergerät-Abfragen](https://pelican.clutch.engineering/cars/volkswagen/jetta/parameters) 22 F42F, 22 14B4 und 22 24FC (7E0 → 7E8) sowie [22 100C am Motor und 22 22B0 am Kombiinstrument](https://pelican.clutch.engineering/cars/seat/arona/parameters). Liefert 100C zweimal eine passende positive Antwort mit nur einem Datenbyte und gab es auf dieser Verbindung noch keinen VW-Tankwert, prüft die App zusätzlich 22B0. Sie rechnet das einzelne Byte nicht in Liter oder Prozent um. Die Kennungen sind für einzelne Modelle dokumentiert. Die Verfügbarkeit und Bedeutung können je nach Steuergerät abweichen.
 - Die Kurven für die letzten 60 Sekunden laufen im Fahrdienst auch bei geschlossener Sensoransicht und im Stand. Unter **OBD und Sensoren → Sensoraufzeichnung und Warnungen** lassen sich die zusätzlichen Abfragen und die Speicherung zu GPS-Punkten getrennt steuern. Die dauerhafte Fahrtenbuchaufzeichnung bleibt an aufgezeichnete Fahrten mit gültigen GPS-Punkten gebunden. Die Messwertspalten enthalten empfangene Werte, keine geschätzten Verbräuche oder manuellen Prozentwerte.
 - Beide Kartendarstellungen folgen der Spur aus dem Fahrdienst. Sie berücksichtigen beim Wiederöffnen die zuletzt aufgezeichneten Punkte der aktuellen Fahrt (bis zu 3.000). Bei GPS-Lücken über fünf Sekunden oder unplausiblen Sprüngen beginnt ein neuer Linienabschnitt.

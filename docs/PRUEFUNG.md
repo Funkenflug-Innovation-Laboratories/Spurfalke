@@ -1,5 +1,11 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.7 · Build 32
+
+- Die Tests simulieren eine beim Einschalten noch unvollständige OBD-Sensorliste und eine verspätete Antwort des Kombiinstruments. Nach einem Ausfall kamen am Fahrzeug ohne Neustart der App alle 31 zuvor erkannten Kennungen wieder. Davon waren 24 dekodiert und sieben nur als Rohdaten verfügbar. Die Öltemperatur aus dem Kombiinstrument kam später zurück. Zwei frühe Wiederholungen für diesen Fall sind separat getestet.
+- Die VW-Kennung 22B0 ist beim Golf VII Diesel bislang nur ein Prüfwert. Die Zuordnung zu Millilitern ist unbestätigt. Eine lokale Referenz und die Prozentanzeige für einen frischen Prüfwert werden mit der Schätzung verglichen. Die Tests prüfen den Ablauf nach 45 Sekunden, unplausible Werte und die unveränderte Restreichweite.
+- Das Zweitdisplay überträgt den experimentellen Prozentwert bei aktiver Freigabe separat von der Schätzung. Die feste Testmenge bleibt lokal. Beim Test der Bluetooth-Freigabe mit einem Galaxy A71 und einem Galaxy A53 erschienen die Fahrzeugwerte und nach gesonderter Freigabe der Kartenausschnitt. Weitere gleichzeitige Empfänger und ESP32-Hardware wurden nicht im Auto getestet.
+
 ## Android CAR 1.0.2 · Build 20 und 21
 
 Auf dem Galaxy A71 lagen für zwei abgeschlossene Fahrten Luftmasse und gemessenes Breitband-Lambda an denselben GPS-Punkten vor. Der direkte Kraftstoffdurchfluss fehlte. Das Taxometer kennzeichnet die daraus abgeleiteten Verbrauchswerte als Schätzungen. Bei der Fahrt mit aktiver DPF-Regeneration und auf kurzen Strecken ist ein Vergleich mit dem längerfristigen Tankbuchschnitt besonders wichtig. Ein Abgleich mit dem Bordcomputer steht aus.

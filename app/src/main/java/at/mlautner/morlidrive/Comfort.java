@@ -98,6 +98,15 @@ final class Comfort {
     static void show(MainActivity a,Store db){
         show(a,db,false,a::rebuildCockpit);
     }
+    static String tankComparison(int raw,double capacity,double before){
+        String s=Garage.fmt("Prüfwert 0x%04X · Einheit unbestätigt",raw);
+        if(capacity>0 && raw>0 && raw/1000d<=capacity)
+            s+=Garage.fmt("\nFalls in ml: %.1f l (%.1f %%).",raw/1000d,raw/(10*capacity));
+        if(before>=0 && before<65535)
+            s+=Garage.fmt("\nSeit dem Merken: %+d Rohwert-Einheiten, bei ml wären das %+.2f l.",raw-(int)before,(raw-before)/1000);
+        return s+"\nMit nachgetankten Litern vergleichen. Dieser Test ändert weder Schätzung noch Reichweite.";
+    }
+
     static void tank(MainActivity a,Store db,Runnable saved){
         show(a,db,true,saved);
     }
@@ -116,8 +125,61 @@ final class Comfort {
         CheckBox idle=option(ui,comfort,"Standby nach 90 Sekunden im Stand",p.getBoolean("idleShade",true));
         ui.add(comfort,ui.text("Nach Motorstopp oder Trennung vom Ladekabel wird das Cockpit schwarz. Antippen, Motorstart, Bewegung oder Ladestart blenden es wieder ein. Die Android-Sperre bleibt aktiv.",14,DriveUi.MUTED));
         ui.add(box,ui.title("Füllstand",18,DriveUi.GREEN));
+        Cockpit97 gauge=new Cockpit97(db);
+        boolean golf=Edition.OBD && VwCluster.golfTdi(db);
+        TextView comparison=ui.text("",16,DriveUi.AMBER);
+        if(golf)ui.add(box,comparison);
+        TextView probe=ui.text("",14,DriveUi.MUTED);
+        if(Edition.OBD){
+            TextView info=ui.text("",15,DriveUi.MUTED),distance=ui.text("",15,DriveUi.TEXT);
+            ui.add(box,info);
+            ui.add(box,distance);
+            String key=key(db,"vwProbeBefore");
+            double before=number(db.get(key,""));
+            LinearLayout mark=ui.column();
+            if(golf){
+                ui.add(mark,probe);
+                ui.action(mark,"Prüfwert vor dem Tanken merken",DriveUi.BLUE,()->{
+                    ObdClient.Snapshot latest=ObdClient.latest;
+                    if(!a.settingsAllowed() || latest==null || !latest.adapter.equals(db.obdMac()) ||
+                            !key.equals(key(db,"vwProbeBefore")) || latest.tankProbe()<0){
+                        a.toast("Kein aktueller Prüfwert im Stand.");return;
+                    }
+                    db.set(key,Integer.toString(latest.tankProbe()));
+                    a.toast("Gespeichert. Nach dem Tanken erneut vergleichen.");
+                    dialog.dismiss();
+                });
+                ui.add(box,mark);
+            }
+            Runnable refresh=new Runnable(){
+                public void run(){
+                    if(!dialog.isShowing() || a.isFinishing())return;
+                    if(!gauge.vehicle.equals(db.vehicleArg())){dialog.dismiss();return;}
+                    ObdClient.Snapshot data=ObdClient.latest;
+                    if(data!=null && !data.adapter.equals(db.obdMac()))data=null;
+                    TankComparison second=gauge.compareTank(data);
+                    comparison.setVisibility(second==null?View.GONE:View.VISIBLE);
+                    if(second!=null)DriveUi.updateText(comparison,second.summary());
+                    DriveUi.updateText(info,ObdClient.tankInfo(data));
+                    info.setTextColor(data!=null && Double.isFinite(data.display(47))?DriveUi.GREEN:DriveUi.MUTED);
+                    String range=gauge.range(data);
+                    distance.setVisibility(range.isEmpty()?View.GONE:View.VISIBLE);
+                    if(!range.isEmpty())DriveUi.updateText(distance,"Reichweite "+range+(range.startsWith("≈")?
+                            Garage.fmt(" · Tankgröße %.1f l, Ø %.1f l/100 km",gauge.tank,gauge.consumption*100):""));
+                    int raw=data==null?-1:data.tankProbe();
+                    mark.setVisibility(raw<0?View.GONE:View.VISIBLE);
+                    if(raw>=0)DriveUi.updateText(probe,tankComparison(raw,gauge.tank,before));
+                    info.postDelayed(this,1000);
+                }
+            };
+            info.post(refresh);
+            dialog.setOnDismissListener(d->info.removeCallbacks(refresh));
+        }
+        EditText reference=golf?ui.field(box,"Feste Testmenge in l","Leer lassen für reinen VW-Test",
+                db.get(key(db,"tankTestLitres"),""),8194):null;
+        if(golf)ui.add(box,ui.text("Bei aktiver VW-Abfrage ersetzt ein frischer Prüfwert die feste Referenz. Beide dienen nur zum Vergleich. Die Reichweite bleibt unabhängig davon.",14,DriveUi.MUTED));
         CheckBox cluster="CAR".equals(BuildConfig.EDITION)?option(ui,box,
-                "VW-Daten für Tank, Öl und Einspritzung lesen","1".equals(db.get(key(db,"vwCluster"),"0"))):null;
+                "VW-Daten für Tank, Reichweite, Öl und Einspritzung lesen","1".equals(db.get(key(db,"vwCluster"),"0"))):null;
         if(cluster!=null)ui.add(box,ui.text("Fehlen Standardwerte, fragt die App VW-Messwerte ab. Die Einspritzmenge wird nur beim Golf VII mit Dieselprofil ausgewertet.",13,DriveUi.MUTED));
         ui.add(box,ui.text((Edition.OBD?"Ein OBD-Wert hat Vorrang. ":"")+"Ohne Tankgröße und Durchschnitt bleibt deine Angabe als „manuell“ sichtbar. Mit beiden Werten schätzt die App den Rest anhand der gefahrenen Strecke.",14,DriveUi.MUTED));
         EditText start=ui.field(box,"Aktueller Füllstand in %","Leer lässt Startwert unverändert","",8194);
@@ -127,7 +189,6 @@ final class Comfort {
             presets.addView(b,new LinearLayout.LayoutParams(0,ui.dp(48),1));
         }
         ui.add(box,presets);
-        Cockpit97 gauge=new Cockpit97(db);
         double km=gauge.distanceFromStart();
         if(Double.isFinite(gauge.manualPercent) && km>0 && gauge.tank>0 && !(gauge.consumption>0))
             ui.add(box,ui.text("Für den Resttank fehlt der Durchschnitt. Du kannst im Taxometer unter „Kosten bearbeiten“ einen Verbrauch hinterlegen.",14,DriveUi.AMBER));
@@ -150,6 +211,13 @@ final class Comfort {
             }
             if(!t.isEmpty() && !(number(t)>0 && number(t)<=2000)){tank.setError("Tankgröße prüfen");return;}
             if(!s.isEmpty() && !(number(s)>=0 && number(s)<=100)){start.setError("0 bis 100 % angeben");return;}
+            if(reference!=null){
+                String value=reference.getText().toString().trim().replace(',','.');
+                if(!value.isEmpty() && !(number(value)>0 && number(value)<=number(t))){
+                    reference.setError("Testmenge und Tankgröße prüfen");return;
+                }
+                db.set(key(db,"tankTestLitres"),value);
+            }
             if(cluster!=null)db.set(key(db,"vwCluster"),cluster.isChecked()?"1":"0");
             db.set(key(db,"tank"),t);
             if(clear.isChecked())db.set(key(db,"startPercent"),"");

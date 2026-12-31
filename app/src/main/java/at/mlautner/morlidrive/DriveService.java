@@ -17,6 +17,8 @@ public final class DriveService extends android.app.Service implements android.l
     private android.location.LocationManager lm;
     private ObdClient obd;
     private long observedVehicle;
+    private Cockpit97 sharedCockpit;
+    private long refreshCockpit;
     private VehicleIdentity checkedVin;
     private Store store;
     private String obdMac = "";
@@ -47,6 +49,13 @@ public final class DriveService extends android.app.Service implements android.l
             if(Edition.OBD){
                 history.collect(vehicle,now,data,latest,tripMeters);
                 regeneration.collect(store,vehicle,now,data);
+                if(ObdShare.sharing()){
+                    if(sharedCockpit==null || !sharedCockpit.vehicle.equals(store.vehicleArg()) || now>=refreshCockpit){
+                        sharedCockpit=new Cockpit97(store);
+                        refreshCockpit=now+15000;
+                    }
+                    ObdShare.publish(vehicle,store.obdMac(),data,now,sharedCockpit);
+                }else sharedCockpit=null;
             }
             handler.postDelayed(this,1000-now%1000);
         }
@@ -125,6 +134,7 @@ public final class DriveService extends android.app.Service implements android.l
                 startForeground(12, notificationBuild);
             }
             if (!z || !strObdMac.equals(this.obdMac) || (obd!=null && !obd.isRunning())) {
+                ObdShare.stopAll();
                 ObdClient obdClient = this.obd;
                 if (obdClient != null) {
                     obdClient.close();
@@ -161,6 +171,7 @@ public final class DriveService extends android.app.Service implements android.l
     private void ensureVehicle(){
         long vehicle=store.activeVehicle();
         if(vehicle==observedVehicle)return;
+        ObdShare.stopAll();
         if(trip>=0)store.end(trip,Math.max(tripStarted,System.currentTimeMillis()));
         observedVehicle=vehicle;
         trip=-1;driving=false;tripMeters=0;
@@ -318,6 +329,7 @@ public final class DriveService extends android.app.Service implements android.l
 
     @Override // android.app.Service
     public void onDestroy() {
+        ObdShare.stopAll();
         regeneration.clear();
         obdGeneration++;
         ObdClient obdClient = this.obd;

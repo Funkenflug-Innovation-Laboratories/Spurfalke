@@ -13,7 +13,7 @@ public final class MainActivity extends android.app.Activity {
     private static final int MUTED = -4996399;
     private static final int TEXT = -1051140;
     private Runnable backAction;
-    private android.widget.TextView clock,heat,fuelLevel;
+    private android.widget.TextView clock,heat,fuelLevel,fuelRange;
     private Comfort comfort;
 
     @Override public void onUserInteraction(){
@@ -382,10 +382,11 @@ public final class MainActivity extends android.app.Activity {
         health.setGravity(Gravity.CENTER);
         heat=ui.title("",12,DriveUi.AMBER);
         fuelLevel=ui.title("",12,DriveUi.GREEN);
-        for(TextView v:new TextView[]{heat,fuelLevel}){
+        fuelRange=ui.title("",11,DriveUi.MUTED);
+        for(TextView v:new TextView[]{heat,fuelLevel,fuelRange}){
             v.setMaxLines(1);v.setGravity(Gravity.CENTER);
             v.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-            health.addView(v,-1,dp(20));
+            health.addView(v,-1,dp(17));
         }
         health.setOnClickListener(v->Comfort.tank(this,store,this::rebuildCockpit));
         health.setContentDescription("Tankstand einstellen");
@@ -933,6 +934,7 @@ public final class MainActivity extends android.app.Activity {
         DriveUi driveUi = this.ui;
         CarImport.offer(this,ui,linearLayoutColumn,store);
         driveUi.add(linearLayoutColumn, driveUi.text("Dein Cockpit, Tankbuch und die App-Einstellungen auf einen Blick.", 16, MUTED));
+        if(Edition.OBD)ui.action(linearLayoutColumn,"Als Zweitdisplay öffnen",BLUE,this::openObdShare);
         android.widget.LinearLayout linearLayoutCard = this.ui.card(linearLayoutColumn, "Fahrzeugprofil", BLUE);
         if(Edition.TRUCK)ui.add(linearLayoutCard,ui.text(Edition.TRUCK_NOTICE,15,DriveUi.AMBER));
         DriveUi driveUi2 = this.ui;
@@ -1151,6 +1153,10 @@ public final class MainActivity extends android.app.Activity {
     }
 
     /* JADX INFO: Access modifiers changed from: private */
+    private void openObdShare(){
+        if(Edition.OBD && settingsAllowed())startActivity(new Intent(this,ObdShareActivity.class));
+    }
+
     public boolean settingsAllowed() {
         if (!NavTools.locked(this)) {
             return true;
@@ -1192,6 +1198,7 @@ public final class MainActivity extends android.app.Activity {
         if(Edition.OBD){
             panel.group("OBD und Sensoren",R.drawable.ic_sliders,DriveUi.AMBER);
             panel.action("OBD-Adapter wählen","bluetooth koppeln",this::obdSetup);
+            panel.action("OBD teilen und Zweitdisplay","bluetooth api server empfänger bildschirm hinten",this::openObdShare);
             panel.action("Verbindung testen","obd diagnose",this::obdCheck);
             panel.action("Live-Sensoren","öl temperatur verbrauch",this::openSensors);
             panel.action("Sensoraufzeichnung und Warnungen","obd grenzwerte",()->Telemetry.settings(this,store));
@@ -1629,6 +1636,7 @@ public final class MainActivity extends android.app.Activity {
         if (mapView != null) {
             fullDirections.update(DriveService.latest);
             mapView.update(DriveService.latest, DriveService.driving);
+            if(fresh())ObdShare.captureMap(mapView);
             return;
         }
         if (this.vehicleOpen) {
@@ -1650,6 +1658,7 @@ public final class MainActivity extends android.app.Activity {
             DriveUi.updateText(this.odo,layout97.value(layout97.bottom,ObdClient.latest));
             directions.update(fix);
             this.map.update(fix, DriveService.driving);
+            if(zFresh)ObdShare.captureMap(this.map);
             ObdClient.Snapshot snapshot = ObdClient.latest;
             boolean live = snapshot!=null && SystemClock.elapsedRealtime()-snapshot.time<=TripEngine.MAX_GAP_MS;
             boolean showHeat=Edition.OBD && NavTools.prefs(this).getBoolean("showHeat",true);
@@ -1660,8 +1669,15 @@ public final class MainActivity extends android.app.Activity {
             DriveUi.updateText(heat,warm);
             heat.setVisibility(warm.isEmpty()?View.GONE:View.VISIBLE);
             String fuel=hasFuel?layout97.fuel(snapshot):"% einstellen";
-            DriveUi.updateText(fuelLevel,fuel.startsWith("Start ")?fuel:"Tank "+fuel);
+            TankComparison comparison=layout97.compareTank(snapshot);
+            if(comparison!=null && (snapshot==null || !Double.isFinite(snapshot.display(47))))
+                fuel=Double.isFinite(comparison.estimate)?Garage.fmt("≈ %.1f %% · ",comparison.estimate)+comparison.compact():comparison.compact();
+            else if(!fuel.startsWith("Start "))fuel="Tank "+fuel;
+            DriveUi.updateText(fuelLevel,fuel);
             fuelLevel.setVisibility(View.VISIBLE);
+            String remaining=layout97.range(snapshot);
+            fuelRange.setVisibility(remaining.isEmpty()?View.GONE:View.VISIBLE);
+            DriveUi.updateText(fuelRange,remaining);
             ((View)heat.getParent()).setVisibility(View.VISIBLE);
             String extras=NavTools.metrics(this,zFresh?fix:null,live?snapshot:null,!speed.dual);
             String regeneration=live?DriveService.regeneration.banner(cockpitVehicle,SystemClock.elapsedRealtime()):"";

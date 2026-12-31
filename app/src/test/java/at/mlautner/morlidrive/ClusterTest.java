@@ -44,6 +44,78 @@ public class ClusterTest {
     }
 
     private final List<String> sent=new ArrayList<>();
+
+    @Test public void shortEngineDataIsNeverConvertedAndAllowsOnlyConfirmedFallback()throws Exception{
+        for(String answer:List.of("62100C20","7E8 04 62 10 0C 0F AA AA AA","7F2233",
+                "NO DATA","62100C","77E0462100C12","62100C01\r7F2233")){
+            sent.clear();
+            VwCluster c=new VwCluster(1,50,true);
+            VwCluster.Link link=cmd->{
+                sent.add(cmd);
+                if(cmd.equals("ATDPN"))return "A6";
+                if(cmd.startsWith("AT"))return "OK";
+                if(cmd.equals("22100C"))return answer;
+                if(cmd.equals("2222B0"))return "02F\r0:6222B0000000\r1:00000000000000\r2:00000000000000\r"
+                        +"3:00000000000000\r4:00000000000000\r5:00000000000000\r6:0000000000FA";
+                return "7F2231";
+            };
+            for(int i=0;i<5;i++)c.poll(link,1500*i,true,false);
+            assertNull(c.tank);
+            assertFalse(sent.contains("2222B0"));
+            c.poll(link,67000,true,false);
+            assertNull(c.tank);
+            c.poll(link,69000,true,false);
+            if(answer.equals("62100C20") || answer.startsWith("7E8 ")){
+                assertTrue(sent.contains("2222B0"));
+                assertNull(c.tank);
+                assertEquals(250,c.tankProbe.value,0);
+                assertEquals(List.of("ATFCSM0","ATSH7DF","ATCRA"),sent.subList(sent.size()-3,sent.size()));
+            }else{
+                assertFalse(sent.contains("2222B0"));
+                assertNull(c.tank);
+            }
+        }
+    }
+
+    @Test public void directedFuelNeedsAnExactEngineResponse()throws Exception{
+        for(String bad:List.of("412F","412FCC00","77E03412FCC","412F00\r412FFF","7F2231","7E804412F80"))
+            assertTrue(Double.isNaN(VwCluster.directedPercent(bad)));
+        assertEquals(80,VwCluster.directedPercent("7E8 03 41 2F CC AA AA AA AA"),0);
+        assertEquals(0,VwCluster.directedPercent("012F\r412F00"),0);
+        VwCluster c=new VwCluster(1,50,true);
+        VwCluster.Link link=cmd->{
+            sent.add(cmd);
+            if(cmd.equals("ATDPN"))return "6";
+            if(cmd.startsWith("AT"))return "OK";
+            if(cmd.equals("012F"))return "412FFF";
+            if(cmd.equals("222294"))return "77E0562229401C2";
+            return "7F2231";
+        };
+        c.poll(link,0,true,true);
+        c.poll(link,2000,true,true);
+        assertEquals(100,c.tank.value,0);
+        assertFalse(sent.contains("22F42F"));
+        assertEquals(450,c.range.value,0);
+        assertFalse(c.range.fresh(40001));
+        assertEquals(List.of("ATSH7DF","ATCRA"),sent.subList(sent.size()-2,sent.size()));
+        c.reconnect();
+        assertNull(c.range);
+    }
+
+    @Test public void possibleMillilitresOnlyAppearAsAnUnconfirmedComparison(){
+        String value=Comfort.tankComparison(0x6400,50,Double.NaN);
+        assertTrue(value.contains("unbestätigt"));
+        assertTrue(value.contains("25,6 l (51,2 %)"));
+        assertTrue(Comfort.tankComparison(0x6464,50,0x6400).contains("+0,10 l"));
+        assertFalse(Comfort.tankComparison(0x6464,20,Double.NaN).contains("%"));
+    }
+
+    @Test public void tankSourceDoesNotPresentUnknownDataAsEmpty(){
+        long now=SystemClock.elapsedRealtime();
+        assertTrue(ObdClient.tankInfo(null).contains("Kein"));
+        assertTrue(ObdClient.tankInfo(new ObdClient.Snapshot(Map.of(),Map.of())).contains("Kein"));
+        assertTrue(ObdClient.tankInfo(new ObdClient.Snapshot(Map.of(47,0d),Map.of(47,now))).contains("0 %"));
+    }
     private String reply(String cmd){
         sent.add(cmd);
         switch(cmd){
@@ -98,6 +170,26 @@ public class ClusterTest {
         c.poll(cmd->cmd.equals("222206")?"6222063F":cmd.equals("22202F")?"62202FFF":reply(cmd),0,true,true);
         assertNull(c.oil);
         assertNull(c.tank);
+    }
+
+    @Test public void wakingClusterRetriesOilWithoutWaitingAMinute()throws Exception{
+        VwCluster c=new VwCluster(1,50);
+        VwCluster.Link asleep=cmd->cmd.equals("22202F")?"NO DATA":reply(cmd);
+        c.poll(asleep,0,false,true);
+        c.poll(this::reply,1999,false,true);
+        assertNull(c.oil);
+        c.poll(this::reply,2000,false,true);
+        assertEquals(46,c.oil.value,0);
+        c.reconnect();
+        c.poll(cmd->cmd.equals("22202F")?"7F2231":reply(cmd),3000,false,true);
+        c.poll(this::reply,6000,false,true);
+        assertNull(c.oil);
+        c.reconnect();
+        for(int i=0;i<3;i++)c.poll(asleep,i*2000,false,true);
+        c.poll(this::reply,6000,false,true);
+        assertNull(c.oil);
+        c.poll(this::reply,64000,false,true);
+        assertNotNull(c.oil);
     }
 
     @Test public void protocolAndAddressFailuresDoNotLeakIntoStandardPolling()throws Exception{
