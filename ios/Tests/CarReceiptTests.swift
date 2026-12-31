@@ -89,14 +89,19 @@ final class CarReceiptTests: XCTestCase {
     func testIdenticalDayVolumeAndAmountCountOnce() throws {
         var j = Journal()
         XCTAssertTrue(save(oil("1500.001", "1"), in: &j))
+        let earlier = try XCTUnwrap(j.heating?.first)
         XCTAssertTrue(save(oil("1500.004", "1"), in: &j))
+        let latest = try XCTUnwrap(j.heating?.first)
         XCTAssertTrue(save(oil("1500.004", "1", ago: 1), in: &j))
+        let yesterday = try XCTUnwrap(j.heating?.first)
         let stats = CarHeatingStats(j, now: now, calendar: vienna)
-        XCTAssertEqual(stats.entries.count, 3)
+        // The journal keeps insertion order. The screen orders by receipt date.
+        XCTAssertEqual(stats.entries, [latest, earlier, yesterday])
         XCTAssertEqual(stats.all.count, 2)
-        XCTAssertEqual(stats.duplicates, [try XCTUnwrap(j.heating?[1].id)])
-        j.heating?.removeFirst()
+        XCTAssertEqual(stats.duplicates, [earlier.id])
+        j.heating?.removeAll { $0 == latest }
         let after = CarHeatingStats(j, now: now, calendar: vienna)
+        XCTAssertEqual(after.entries, [earlier, yesterday])
         XCTAssertEqual(after.all.count, 2)
         XCTAssertTrue(after.duplicates.isEmpty)
     }
