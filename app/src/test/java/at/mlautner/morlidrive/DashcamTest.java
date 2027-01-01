@@ -27,6 +27,40 @@ public class DashcamTest {
         assertFalse(DashRecorder.boundary(true,1,60000000));
         assertTrue(DashRecorder.boundary(true,1,60000001));
     }
+    @Test public void queueSurvivesRotationUntilVerifiedAndProtectKeepsStableName()throws Exception{
+        DashClips files=new DashClips(tmp.newFolder());
+        files.prepare();
+        for(int i=1;i<=8;i++){
+            File part=new File(files.root,"front-"+i+"-12345.part");
+            assertTrue(part.createNewFile());files.finish(part,false,true);
+        }
+        files.prepare();assertEquals(8,DashBackup.queue(files).size());
+        File oldest=DashBackup.queue(files).get(0);
+        assertEquals("Spurfalke_1970-01-01_00-00-00_001Z_Front_12345.mp4",DashClips.name(oldest));
+        File kept=files.protect(oldest);assertTrue(DashClips.pending(kept));
+        assertEquals(DashClips.name(oldest),DashClips.name(kept));
+        for(File f:DashBackup.queue(files))files.uploaded(f);
+        assertTrue(DashBackup.queue(files).isEmpty());assertTrue(kept.exists());
+        assertEquals(4,files.list().size());
+    }
+    @Test public void verifiedStreamRejectsChangesAndStopsWhenNetworkChanges()throws Exception{
+        byte[] source=new byte[1100000];new Random(5).nextBytes(source);
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        byte[] digest=DashBackup.stream(new ByteArrayInputStream(source),out,()->{});
+        DashBackup.verify(digest,new ByteArrayInputStream(out.toByteArray()),()->{});
+        source[500]^=5;
+        try{DashBackup.verify(digest,new ByteArrayInputStream(source),()->{});fail();}catch(IOException expected){}
+        out.reset();
+        try{DashBackup.stream(new ByteArrayInputStream(source),out,()->{if(out.size()>0)throw new InterruptedIOException();});fail();}
+        catch(InterruptedIOException expected){assertTrue(out.size()<source.length);}
+    }
+    @Test public void automaticOnlyForANewVisibleTrip(){
+        assertTrue(DashAuto.eligible(12,11,true,true));
+        assertFalse(DashAuto.eligible(12,12,true,true));
+        assertFalse(DashAuto.eligible(12,11,false,true));
+        assertFalse(DashAuto.eligible(12,11,true,false));
+        assertFalse(DashAuto.eligible(0,11,true,true));
+    }
     @Test public void retainThreePerCameraProtectSavedFilesAndCleanIncompleteFiles()throws Exception{
         DashClips files=new DashClips(tmp.newFolder());
         files.prepare();

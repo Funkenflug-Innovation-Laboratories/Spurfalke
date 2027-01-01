@@ -1,5 +1,11 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.17 · Build 43
+
+258 Android-Unit-Tests und die fünf Java-Testprogramme bestanden. Android Lint meldete 0 Fehler und 89 Warnungen. A53 und A71 erhielten die signierte Version als Update. Ein lokal erstelltes Testpaket wurde auf beiden Geräten in eine isolierte Bibliothek importiert, erneut zusammengeführt und mit den Quelldaten verglichen. Klangregler, Anlässe, Intervalle und alle Audio-Prüfsummen stimmten überein. Die vorhandenen Bibliotheken blieben unverändert. APK und Quellstand enthalten keine Aufnahmen und keine Sprachpakete.
+
+Die Tests simulieren die Farbauswahl und Priorität der Fahrzeugsignale, prüfen die Startbedingungen der Kamera, die Aufbewahrung ausstehender Clips und den Abbruch eines Übertragungsvorgangs. Die automatische Aufnahme während einer Fahrt, der Upload auf das echte NAS im Heim-WLAN und die Farbsignale bei realen Fahreingriffen stehen noch aus.
+
 ## Android CAR 1.0.16 · Build 42
 
 Alle 251 Android-Unit-Tests und die fünf Java-Testprogramme bestanden. Android Lint meldete 0 Fehler und 88 Warnungen. Die signierte APK trägt dieselbe Signatur wie Build 41. Die Prüfung der APK und des Quellstands ergab keine mitgelieferten Audiodateien.

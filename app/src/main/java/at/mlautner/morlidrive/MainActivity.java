@@ -15,6 +15,7 @@ public final class MainActivity extends android.app.Activity {
     private Runnable backAction;
     private android.widget.TextView clock,heat,fuelLevel,fuelRange;
     private Comfort comfort;
+    private DriveBorder border;
 
     @Override public void onUserInteraction(){
         super.onUserInteraction();
@@ -108,6 +109,8 @@ public final class MainActivity extends android.app.Activity {
         navigationBar = new TabDock(this,ui);
         linearLayoutColumn.addView(this.navigationBar, new android.widget.LinearLayout.LayoutParams(-1, -2));
         setContentView(linearLayoutColumn);
+        border=new DriveBorder(this);
+        addContentView(border,new ViewGroup.LayoutParams(-1,-1));
         comfort=new Comfort(this,linearLayoutColumn);
         if (!introSeen() || (bundle != null && MainActivity.Area.INTRO.name().equals(bundle.getString("area")))) {
             introduction(bundle == null ? null : bundle.getString("introName"), bundle == null ? null : bundle.getString("introPlate"), bundle != null ? bundle.getString("introKm") : null);
@@ -194,6 +197,7 @@ public final class MainActivity extends android.app.Activity {
         pages.show(view,drivePage,direction,duration);
         view.requestFocus();
         this.driveShown = view == this.drivePage;
+        if(!driveShown && border!=null)border.show(0);
         boolean compact=driveShown && getResources().getConfiguration().orientation==
                 android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         if(compact)chrome.bind(navigationBar,zoomBar,gpsButton);
@@ -1230,7 +1234,7 @@ public final class MainActivity extends android.app.Activity {
             panel.action("Fahrzeugstatus und Fehlercodes","diagnose",()->Faults.show(this));
             if(VwCluster.golfTdi(store)){
                 panel.action("4Motion · Diagnose und Ölwechsel","haldex allrad abs pumpe",()->AwdPanel.show(this,store));
-                panel.action("Symbole im Cockpit","esp esb esc asr tc abs allrad 4motion eingriff lampe",()->DriveLights.options(this,store));
+                panel.action("Symbole im Cockpit","esp esb esc asr tc abs allrad 4motion eingriff lampe rahmen blinken",()->DriveLights.options(this,store));
             }else if(!Edition.TRUCK)panel.action("4Motion · Golf VII Diesel","haldex allrad abs esp tc",()->new DriveDialog(this)
                     .setTitle("4Motion-Diagnose").setMessage("Für die erweiterten Messwerte ist ein Golf-VII-Dieselprofil erforderlich. Nur bei vorhandenem Allrad verwenden.")
                     .setNegativeButton("Schließen",null).setPositiveButton("Fahrzeugprofil",(d,n)->VehicleCatalog.show(this,store)).show());
@@ -1556,6 +1560,7 @@ public final class MainActivity extends android.app.Activity {
     protected void onResume() {
         super.onResume();
         CarConnect.foreground=new java.lang.ref.WeakReference<>(this);
+        DashAuto.resume(this);
         chrome.resume();
         if (map!=null && map.packsChanged()) resetDrivePage();
         boolean gps=hasGps(), bt=hasBluetooth();
@@ -1578,6 +1583,8 @@ public final class MainActivity extends android.app.Activity {
         ObdClient.exploreUntil=0;
         chrome.pause();
         CarConnect.foreground.clear();
+        border.show(0);
+        DashAuto.pause(this);
         super.onPause();
     }
 
@@ -1649,6 +1656,7 @@ public final class MainActivity extends android.app.Activity {
         if(((getWindow().getAttributes().flags & keep)!=0)!=plugged)
             getWindow().setFlags(plugged?keep:0,keep);
         comfort.tick(driveShown && fullMap==null && kiosk,plugged);
+        if(driveShown)border.update(store);else border.show(0);
         if(!DriveService.driving)autoExpanded=false;
         if(driveShown && cockpitVehicle!=store.activeVehicle()){recreate();return;}
         if(driveShown && DriveService.driving && !autoExpanded && NavTools.prefs(this).getBoolean("autoFull",false)){

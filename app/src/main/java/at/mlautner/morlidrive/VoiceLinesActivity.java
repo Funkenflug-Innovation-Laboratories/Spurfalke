@@ -16,7 +16,8 @@ import org.json.*;
 import static at.mlautner.morlidrive.DriveUi.*;
 
 public final class VoiceLinesActivity extends Activity {
-    private static final int PICK=14;
+    private static final int PICK=14,EXPORT_PACK=15,IMPORT_PACK=16;
+    private static final java.util.concurrent.atomic.AtomicBoolean transferring=new java.util.concurrent.atomic.AtomicBoolean();
     private DriveUi ui;
     private VoiceLine draft;
     private EditText content;
@@ -94,6 +95,7 @@ public final class VoiceLinesActivity extends Activity {
         ui.add(body,ui.text("Tippe auf einen Spruch, um seine Anlässe zu wählen. Bei festen Anlässen wechseln die Sprüche der Reihe nach.",14,MUTED));
         ui.add(body,ui.button("+  Neue Voice Line",ACCENT,true,()->{draft=new VoiceLine();edit();}));
         ui.action(body,"Audiodatei importieren",ACCENT,this::pick);
+        ui.action(body,"Sprachpaket übertragen",ACCENT,this::packageMenu);
         for(VoiceLine line:VoiceLine.read(this)){
             LinearLayout row=ui.column();row.setPadding(ui.dp(13),ui.dp(9),ui.dp(13),ui.dp(10));
             row.setBackground(ui.pressable(SURFACE,18));
@@ -296,8 +298,58 @@ public final class VoiceLinesActivity extends Activity {
                 .addCategory(Intent.CATEGORY_OPENABLE),PICK);}
         catch(ActivityNotFoundException missing){note("Keine Dateiauswahl installiert.");}
     }
+    private void packageMenu(){
+        if(importing || transferring.get()){note("Übertragung läuft noch.");return;}
+        new DriveDialog(this).setTitle("Sprachpaket übertragen")
+                .setMessage("Das ZIP enthält deine Sprüche, Audiodateien, Klangregler, Anlässe und Intervalle. Installiere benötigte Sprachdienste separat. Speichere das unverschlüsselte Paket an einem privaten Ort.")
+                .setPositiveButton("Exportieren",(d,i)->packagePicker(true))
+                .setNegativeButton("Importieren",(d,i)->packagePicker(false))
+                .setNeutralButton("Zurück",null).show();
+    }
+    private void packagePicker(boolean save){
+        Intent pick=new Intent(save?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType(save?"application/zip":"*/*");
+        if(save)pick.putExtra(Intent.EXTRA_TITLE,"Spurfalke-Sprueche-"+java.time.LocalDate.now()+".zip");
+        try{startActivityForResult(pick,save?EXPORT_PACK:IMPORT_PACK);}
+        catch(ActivityNotFoundException missing){note("Keine Dateiauswahl installiert.");}
+    }
+    private void transfer(Uri uri,boolean save,boolean replace){
+        if(!"content".equals(uri.getScheme()) || !transferring.compareAndSet(false,true)){note("Übertragung nicht möglich.");return;}
+        Context app=getApplicationContext();
+        note(save?"Paket wird erstellt …":"Paket wird geprüft …");
+        new Thread(()->{
+            int count;
+            try{
+                if(save)try(java.io.OutputStream out=app.getContentResolver().openOutputStream(uri,"wt")){
+                    count=VoicePack.write(app,out);
+                }else try(java.io.InputStream in=app.getContentResolver().openInputStream(uri)){
+                    count=VoicePack.read(app,in,replace);
+                }
+            }catch(Exception invalid){
+                runOnUiThread(()->note(save?"Export fehlgeschlagen. Speicher und Aufnahmen prüfen.":"Import fehlgeschlagen. Bitte ein vollständiges Spurfalke-Sprachpaket wählen."));
+                return;
+            }finally{transferring.set(false);}
+            runOnUiThread(()->{
+                if(!save){DriveVoices.clear();VoicePlayer.stopAutomatic();}
+                Toast.makeText(app,count+(save?" Einträge exportiert":" Einträge importiert"),Toast.LENGTH_LONG).show();
+                if(!isFinishing() && !isDestroyed() && draft==null)library();
+            });
+        },"Sprachpaket").start();
+    }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if((request==EXPORT_PACK || request==IMPORT_PACK) && result==RESULT_OK && data!=null && data.getData()!=null){
+            Uri chosen=data.getData();
+            if(request==EXPORT_PACK)transfer(chosen,true,false);
+            else new DriveDialog(this).setTitle("Sprachpaket importieren")
+                    .setMessage("Beide Optionen übernehmen die Spruch-Einstellungen. Ergänzen aktualisiert bekannte Einträge und behält deine übrigen Sprüche. Ersetzen entfernt alle bisherigen Einträge. Nur eigene oder vertraute Pakete verwenden.")
+                    .setPositiveButton("Ergänzen",(d,i)->transfer(chosen,false,false))
+                    .setNegativeButton("Ersetzen",(d,i)->new DriveDialog(this).setTitle("Bibliothek ersetzen?")
+                            .setMessage("Nur Einträge aus dem Paket bleiben erhalten. Die ursprünglichen Dateien außerhalb der App bleiben unverändert.")
+                            .setNegativeButton("Abbrechen",null).setPositiveButton("Ersetzen",(x,y)->transfer(chosen,false,true)).show())
+                    .setNeutralButton("Abbrechen",null).show();
+            return;
+        }
         if(request!=PICK || result!=RESULT_OK || data==null || data.getData()==null)return;
         Uri uri=data.getData();VoiceLine target=draft;
         importing=true;

@@ -34,4 +34,6 @@
     <string name="nav_includes_pause">Inkl. %1$d min Pause · %2$s</string>
     <string name="voice_automatic">Automatische Sprüche</string>
     <string name="voice_line_enabled">Diesen Spruch automatisch abspielen</string>
+    <string name="dash_automatic">Automatisch bei jeder Fahrt</string>
+    <string name="dash_upload">Alle neuen Clips aufs NAS</string>
 </resources>

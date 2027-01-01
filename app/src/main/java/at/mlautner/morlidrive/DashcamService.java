@@ -8,13 +8,14 @@ import android.os.*;
 import java.io.IOException;
 import java.util.ArrayList;
 
-/** Starts exclusively from the visible dashcam page. No microphone, network or boot receiver. */
+/** Manual or opt-in trip recording from a visible activity. No microphone. */
 public final class DashcamService extends Service implements DashRecorder.Events {
     static final String STOP="stop-camera",SAVE="keep-scene",CHANNEL="dashcam";
     static volatile boolean active;
     static volatile String status="Bereit";
     static volatile int mode;
     static volatile long since;
+    static volatile long automaticTrip;
     static volatile int libraryChange;
     private static final int NOTICE=38;
     private final ArrayList<DashRecorder> tracks=new ArrayList<>();
@@ -54,6 +55,10 @@ public final class DashcamService extends Service implements DashRecorder.Events
             return START_NOT_STICKY;
         }
         if(active)return START_NOT_STICKY;
+        long trip=intent==null?0:intent.getLongExtra("trip",0);
+        if(trip!=0 && (!DriveService.driving || trip!=DriveService.tripStarted || !DashBackup.prefs(this).getBoolean("auto",false))){
+            stopSelf();return START_NOT_STICKY;
+        }
         int choice=intent==null?-1:intent.getIntExtra("mode",-1);
         if(choice<0 || choice>2 || checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
             status="Kamerazugriff fehlt";stopSelf();return START_NOT_STICKY;
@@ -65,7 +70,7 @@ public final class DashcamService extends Service implements DashRecorder.Events
             if(Build.VERSION.SDK_INT>=30)startForeground(NOTICE,notice(),ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
             else startForeground(NOTICE,notice());
         }catch(RuntimeException denied){status="Kamera im Vordergrund starten";stopSelf();return START_NOT_STICKY;}
-        active=true;
+        automaticTrip=trip;active=true;
         thread=new HandlerThread("Dashcam");
         thread.start();worker=new Handler(thread.getLooper());
         int rotation=intent.getIntExtra("rotation",0);
@@ -75,7 +80,7 @@ public final class DashcamService extends Service implements DashRecorder.Events
     private void start(int rotation){
         if(ended)return;
         try{
-            files=new DashClips(getNoBackupFilesDir());files.prepare();
+            files=new DashClips(getNoBackupFilesDir(),getApplicationContext());files.prepare();
             CameraManager manager=getSystemService(CameraManager.class);
             DashCameras cameras=DashCameras.find(manager);
             if(!cameras.available(mode)){fail("Kamerawahl nicht verfügbar");return;}
@@ -88,6 +93,8 @@ public final class DashcamService extends Service implements DashRecorder.Events
     }
     private void watch(){
         if(ended)return;
+        if(automaticTrip!=0 && (!DriveService.driving || automaticTrip!=DriveService.tripStarted
+                || !DashBackup.prefs(this).getBoolean("auto",false))){fail("Automatik beendet");return;}
         long now=SystemClock.elapsedRealtime();
         if(!files.space()){fail("Speicher knapp · Aufnahme gestoppt");return;}
         for(DashRecorder r:tracks)if(now-(r.lastFrame>0?r.lastFrame:launching)>10000){
@@ -128,7 +135,7 @@ public final class DashcamService extends Service implements DashRecorder.Events
             worker.post(()->{if(!ended)fail("Aufnahme beendet");});
             thread.quitSafely();
         }
-        active=false;
+        active=false;automaticTrip=0;
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }

@@ -53,10 +53,12 @@ public final class ObdShareActivity extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();
+        DashAuto.resume(this);
         if(host!=null && ready() && store.obdMac().isEmpty())display();
         else menu();
     }
     @Override protected void onPause(){
+        DashAuto.pause(this);
         stopReceiver();
         super.onPause();
     }

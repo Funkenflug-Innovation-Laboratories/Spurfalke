@@ -10,7 +10,7 @@ Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Edition
 
 | Signierte APK | Einsatz |
 | --- | --- |
-| [CAR 1.0.16](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.16/Spurfalke-CAR-1.0.16.apk) | Pkw mit GPS und optionalem OBD-Adapter |
+| [CAR 1.0.17](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.17/Spurfalke-CAR-1.0.17.apk) | Pkw mit GPS und optionalem OBD-Adapter |
 | [Motorcycle 1.0.1](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/Spurfalke-Motorcycle-1.0.1.apk) | GPS und Tankbuch ohne Bluetooth-OBD |
 | [LKW 1.0.1](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/Spurfalke-LKW-1.0.1.apk) | Testversion mit GPS und Standard-OBD |
 
@@ -18,7 +18,29 @@ Alle Editionen nutzen das Pkw-Profil. Die Routenplanung prüft keine Lkw-Beschr�
 
 Mit **0°** richtest du die Karte in Fahrtrichtung aus. Die Karte hält die Position beim Einblenden der Leisten. CAR fragt fehlende Tank- und Ölwerte erneut ab. Welche Werte ankommen, hängt vom Fahrzeug und vom OBD-Adapter ab.
 
-[Versionshinweise](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.16) · [SHA-256 CAR](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.16/SHA256SUMS.txt) · [SHA-256 Motorcycle und LKW](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/SHA256SUMS.txt) · [Testergebnisse](docs/PRUEFUNG.md) · [Alle Releases](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)
+[Versionshinweise](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.17) · [SHA-256 CAR](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.17/SHA256SUMS.txt) · [SHA-256 Motorcycle und LKW](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/SHA256SUMS.txt) · [Testergebnisse](docs/PRUEFUNG.md) · [Alle Releases](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)
+
+## Android CAR 1.0.17 · Build 43
+
+### Sprachpakete
+
+Unter **Einstellungen → Karte und Navigation → Voice Lines und Stimmen → Sprachpaket übertragen** kannst du ein ZIP exportieren und auf einem anderen Gerät importieren. Es enthält Texte, Audio, Stimmwahl, Lautstärke, Tempo, Tonhöhe, Pausen, Anlässe und das Fahrintervall. Die ZIP-Datei ist unverschlüsselt. Bewahre sie privat auf. Sprachdienste müssen auf dem anderen Handy separat installiert sein.
+
+**Ergänzen** aktualisiert bekannte Einträge anhand ihrer Kennung. Andere Einträge bleiben erhalten. **Ersetzen** ersetzt nach Rückfrage die ganze Bibliothek. Beide Varianten übernehmen die Spruch-Einstellungen. Der allgemeine Schalter für die Navigation bleibt auf dem Zielgerät unverändert.
+
+### Dashcam
+
+Unter **Fahren → Dashcam** ist die Frontkamera vorgewählt, sofern verfügbar. **Automatisch bei jeder Fahrt** ist zunächst aus. Bei aktivierter Automatik startet die Aufnahme, sobald eine Fahrt erkannt wird und Spurfalke im Vordergrund ist. Bei Fahrtende stoppt die automatische Aufnahme. Ein manueller Stopp bleibt für den Rest dieser Fahrt wirksam.
+
+Richte unter **Einstellungen → Verbindungen → Automatische NAS-Sicherung** das Heim-WLAN und den SMB-Zugang ein. Schalte dann **Alle neuen Clips aufs NAS** in der Dashcam ein. Die App legt die MP4-Dateien im Unterordner **Dashcam** ab. Der Name enthält Datum, Uhrzeit in UTC, Kameraseite und eine Kennung. Die Videos sind ohne Ton und für Personen mit Leserechten im Ordner abspielbar.
+
+Bei fehlender Verbindung bleiben die Clips lokal und warten auf das gespeicherte WLAN ohne VPN. Nach dem Rücklesen und der Prüfsummenkontrolle gilt wieder der normale Dreierpuffer je Kamera. Geschützte Clips bleiben erhalten. Bei wenig Speicher stoppt die Aufnahme. Mit **NAS erneut versuchen** kannst du die Übertragung erneut einplanen.
+
+### Blinkender Rahmen
+
+Im Golf-VII-Dieselprofil unter **Einstellungen → Diagnose → Symbole im Cockpit** die passenden Messwertabfragen und den Rahmen aktivieren. Bei mehreren Meldungen hat ABS Vorrang vor ESP und Allrad. Bei fehlenden oder veralteten Signalen bleibt der Rahmen aus. Die Messwerte sind experimentell. Grün zeigt eine gemeldete Haldex-Ansteuerung an. Die tatsächliche Kraftverteilung ist daraus nicht ablesbar.
+
+Vorschauen mit simulierten Signalen · [Allrad](docs/android-1.0.17/allrad.png) · [ESP](docs/android-1.0.17/esp.png) · [ABS](docs/android-1.0.17/abs.png)
 
 ## Android CAR 1.0.16 · Build 42
 
@@ -107,9 +129,9 @@ Bei einem kurzen Sicherungspasswort erzeugt die App einmalig einen zusätzlichen
 
 - **MorliDrive 0.7.0** und die **0.9.x-Testreihe** gehören zum [Vorgängerprojekt](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive). Die Markierung „Latest“ auf GitHub gilt jeweils für das einzelne Repository.
 - **Spurfalke ab 1.0.0** hat eigene App-Kennungen. Wer neu einsteigt, kann die APK oben direkt installieren.
-- Wer **CAR 1.0.16 (Build 41)** verwendet, kann Build 42 als Update installieren. Einstellungen und importierte Aufnahmen bleiben dabei erhalten.
+- Wer **CAR 1.0.16** verwendet, kann 1.0.17 als Update installieren. Einstellungen und importierte Aufnahmen bleiben dabei erhalten.
 
-**Frühere Versionen** · [CAR 1.0.10](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.10) · [CAR 1.0.9](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.9) · [CAR 1.0.8](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.8) · [CAR 1.0.7](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.7) · [CAR 1.0.3](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.3) · [1.0.0 Build 2 mit APKs](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0%2B2) · [1.0.0 Build 1 als Quellstand](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0) · [MorliDrive und Spurfalke Lab bis 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive)
+**Frühere Versionen** · [CAR 1.0.16](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.16) · [CAR 1.0.10](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.10) · [CAR 1.0.9](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.9) · [CAR 1.0.8](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.8) · [CAR 1.0.7](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.7) · [CAR 1.0.3](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.3) · [1.0.0 Build 2 mit APKs](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0%2B2) · [1.0.0 Build 1 als Quellstand](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0) · [MorliDrive und Spurfalke Lab bis 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive)
 
 ## Wechsel von der Android-Testversion
 

@@ -189,8 +189,8 @@ public final class NavigationActivity extends Activity {
         if(code==53 && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED)
             startForegroundService(new Intent(this,DriveService.class));
     }
-    @Override protected void onResume(){super.onResume();chrome.resume();timer.post(tick);}
-    @Override protected void onPause(){if(editor!=null)editor.cancel();chrome.pause();timer.removeCallbacks(tick);super.onPause();}
+    @Override protected void onResume(){super.onResume();DashAuto.resume(this);chrome.resume();timer.post(tick);}
+    @Override protected void onPause(){DashAuto.pause(this);if(editor!=null)editor.cancel();chrome.pause();timer.removeCallbacks(tick);super.onPause();}
     @Override protected void onDestroy(){
         cancelComparison();
         if(busy && RouteOverlay.active!=null)RouteOverlay.active.editing=false;

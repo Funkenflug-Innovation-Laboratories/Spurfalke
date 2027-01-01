@@ -39,6 +39,7 @@ public final class DriveService extends android.app.Service implements android.l
                 if(found!=null)VehicleIdentity.status=found.accept(DriveService.this,store,false);
             }
             ensureVehicle();
+            DashAuto.tick(DriveService.this);
             Navigator.tick(DriveService.this,latest);
             DriveVoices.tick(DriveService.this,now);
             SpeedLimits.request(DriveService.this,latest,now);
@@ -192,6 +193,7 @@ public final class DriveService extends android.app.Service implements android.l
     private void ensureVehicle(){
         long vehicle=store.activeVehicle();
         if(vehicle==observedVehicle)return;
+        DashAuto.end(this);
         ObdShare.stopAll();
         if(trip>=0)store.end(trip,Math.max(tripStarted,System.currentTimeMillis()));
         observedVehicle=vehicle;
@@ -228,6 +230,7 @@ public final class DriveService extends android.app.Service implements android.l
         }else if(event==TripEngine.Event.STOP)finishTrip(wall);
     }
     private void finishTrip(long wall){
+        DashAuto.end(this);
         breaks.reset();
         rideTimer.reset();
         DriveVoices.clear();
@@ -358,6 +361,7 @@ public final class DriveService extends android.app.Service implements android.l
 
     @Override // android.app.Service
     public void onDestroy() {
+        DashAuto.end(this);
         ObdShare.stopAll();
         regeneration.clear();
         VoicePlayer.stopAutomatic();

@@ -67,7 +67,7 @@ final class VoiceLine {
         lines.add(original);
         return lines;
     }
-    static void save(Context c,VoiceLine line,boolean delete){
+    static synchronized void save(Context c,VoiceLine line,boolean delete){
         List<VoiceLine> lines=read(c);
         VoiceLine previous=null;
         int index=0;
@@ -122,13 +122,17 @@ final class VoiceLine {
     }
     static String copyAudio(Context c,Uri uri)throws IOException{
         if(!"content".equals(uri.getScheme()))throw new IOException();
+        try(InputStream input=c.getContentResolver().openInputStream(uri)){
+            return copyAudio(c,input);
+        }
+    }
+    static String copyAudio(Context c,InputStream input)throws IOException{
         File dir=folder(c);
         if(!dir.isDirectory() && !dir.mkdirs())throw new IOException();
         File target=new File(dir,UUID.randomUUID()+".clip");
         boolean valid=false;
         try{
-            try(InputStream input=c.getContentResolver().openInputStream(uri);
-                OutputStream out=new FileOutputStream(target)){
+            try(OutputStream out=new FileOutputStream(target)){
                 if(input==null)throw new IOException();
                 byte[] buffer=new byte[32768];
                 int total=0;

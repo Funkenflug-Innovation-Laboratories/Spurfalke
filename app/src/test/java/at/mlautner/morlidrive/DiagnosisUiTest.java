@@ -15,6 +15,15 @@ import static org.junit.Assert.*;
 @Config(sdk=33,qualifiers="w390dp-h844dp-port-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class DiagnosisUiTest {
+    @Test public void borderUsesOnlyConfiguredCurrentSignals(){
+        assertEquals(DriveBorder.RED,DriveBorder.color(3,ChassisMonitor.ESP|ChassisMonitor.ABS,50));
+        assertEquals(DriveBorder.YELLOW,DriveBorder.color(3,ChassisMonitor.ESP,50));
+        assertEquals(DriveBorder.GREEN,DriveBorder.color(3,-1,50));
+        assertEquals(0,DriveBorder.color(3,-1,-1));
+        assertEquals(0,DriveBorder.color(0,ChassisMonitor.ABS,50));
+        assertEquals(0,DriveBorder.color(1,ChassisMonitor.TC,50));
+        assertEquals(0,DriveBorder.color(2,ChassisMonitor.ABS,0));
+    }
     private static View find(View view,String label){
         ArrayList<View> found=new ArrayList<>();
         view.findViewsWithText(found,label,View.FIND_VIEWS_WITH_TEXT);
@@ -53,6 +62,14 @@ public class DiagnosisUiTest {
                     if(!"4×4".equals(label))assertEquals(DriveUi.AMBER,icon.getCurrentTextColor());
                 }
                 assertNotNull(find(root,"Dashcam"));
+                for(int state:new int[]{ChassisMonitor.ABS,ChassisMonitor.ESP,0}){
+                    now=SystemClock.elapsedRealtime();
+                    set("brakes",new ChassisMonitor.Sample(db.activeVehicle(),now,state));
+                    set("clutch",new ChassisMonitor.Sample(db.activeVehicle(),now,state==0?45:0));
+                    screen.refresh();
+                    String name=state==0?"allrad":state==ChassisMonitor.ESP?"esp":"abs";
+                    DesignTest.render(root,390,844,"rahmen-"+name);
+                }
                 set("brakes",null);set("clutch",null);screen.refresh();
                 assertNotNull(find(root,"ESP ?"));
                 find(root,"Einstellungen").performClick();

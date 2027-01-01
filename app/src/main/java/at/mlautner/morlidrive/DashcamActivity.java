@@ -14,7 +14,7 @@ import java.util.*;
 import static at.mlautner.morlidrive.DriveUi.*;
 
 public final class DashcamActivity extends Activity {
-    private static final int CAMERA=30,EXPORT=31;
+    private static final int CAMERA=30,EXPORT=31,AUTO_CAMERA=32;
     private DriveUi ui;
     private DashCameras cameras;
     private DashClips files;
@@ -22,6 +22,8 @@ public final class DashcamActivity extends Activity {
     private LinearLayout library,choices;
     private TextView state,time,availability,libraryTitle;
     private Button record,save;
+    private Switch automatic,backup;
+    private TextView backupState;
     private int selected=-1,revision=-1;
     private boolean previous;
     private File export;
@@ -38,6 +40,7 @@ public final class DashcamActivity extends Activity {
         super.onCreate(bundle);
         ui=new DriveUi(this);
         files=new DashClips(getNoBackupFilesDir());
+        selected=DashBackup.prefs(this).getInt("camera",DashCameras.FRONT);
         if(bundle!=null){
             selected=bundle.getInt("camera",-1);
             String name=bundle.getString("clip","");
@@ -57,7 +60,7 @@ public final class DashcamActivity extends Activity {
         ui.add(live,state);
         time=ui.title("",38,TEXT);time.setGravity(Gravity.CENTER);
         time.setFontFeatureSettings("tnum");ui.add(live,time);
-        TextView muted=ui.text("MP4    ·    Ohne Ton    ·    Nur auf diesem Handy",13,MUTED);
+        TextView muted=ui.text("MP4    ·    Ohne Ton",13,MUTED);
         muted.setGravity(Gravity.CENTER);ui.add(live,muted);
         choices=ui.row();ui.add(live,choices);
         availability=ui.text("",13,MUTED);ui.add(live,availability);
@@ -65,7 +68,36 @@ public final class DashcamActivity extends Activity {
         record.setMinHeight(ui.dp(56));ui.add(live,record);
         save=ui.button("Szene sichern",ACCENT,false,()->command(DashcamService.SAVE));
         ui.add(live,save);
-        ui.add(page,ui.text("Die Aufnahme läuft beim Wechsel ins Cockpit weiter. Pro Kamera bleiben die letzten drei Minutenclips. „Szene sichern“ schützt den vorherigen und den laufenden Clip.",14,MUTED));
+        LinearLayout settings=ui.card(page,"Fahrt und Sicherung",TEXT);
+        automatic=toggle(settings,R.string.dash_automatic,DashBackup.prefs(this).getBoolean("auto",false));
+        automatic.setOnClickListener(v->{
+            if(!automatic.isChecked()){setAutomatic(false);return;}
+            automatic.setChecked(false);
+            if(VehicleDashboard.moving() || DriveService.driving){note("Automatik bitte vor der Fahrt einschalten.");return;}
+            if(checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+                requestPermissions(new String[]{android.Manifest.permission.CAMERA},AUTO_CAMERA);return;
+            }
+            if(!cameras.available(selected)){note("Kamera nicht verfügbar");return;}
+            setAutomatic(true);
+        });
+        ui.add(settings,ui.text("Startet mit der gewählten Kamera, sobald Spurfalke eine Fahrt erkennt und sichtbar ist. Die automatische Aufnahme endet mit der Fahrt. Stopp gilt bis zur nächsten Fahrt.",14,MUTED));
+        backup=toggle(settings,R.string.dash_upload,DashBackup.enabled(this));
+        backup.setOnClickListener(v->{
+            if(backup.isChecked()){
+                backup.setChecked(false);
+                new DriveDialog(this).setTitle("Alle neuen Clips sichern?")
+                        .setMessage("Spurfalke überträgt neue MP4-Dateien im gespeicherten Heim-WLAN in den NAS-Unterordner Dashcam. Wer dort Leserechte hat, kann die Videos ansehen. Ausstehende Clips bleiben bis zur Prüfung auf dem Handy und brauchen Speicherplatz.")
+                        .setPositiveButton("Einschalten",(d,i)->{DashBackup.enable(this,true);backup.setChecked(true);list();})
+                        .setNegativeButton("Abbrechen",null).show();
+            }else{DashBackup.enable(this,false);list();}
+        });
+        backupState=ui.text("",14,MUTED);ui.add(settings,backupState);
+        ui.action(settings,"NAS erneut versuchen",ACCENT,()->{
+            if(!DashBackup.enabled(this)){note("NAS-Übertragung ist aus.");return;}
+            if(!NasJob.prefs(this).getBoolean("on",false)){note("Bitte die automatische NAS-Sicherung einrichten.");return;}
+            DashBackup.schedule(this,true);note("Übertragung eingeplant");
+        });
+        ui.add(page,ui.text("Pro Kamera bleiben die letzten drei Minutenclips, zusätzlich geschützte und ausstehende Clips. „Szene sichern“ schützt den vorherigen und den laufenden Clip. Bei knappem Speicher stoppt die Aufnahme.",14,MUTED));
         ui.add(page,ui.text("Nur im Stand einrichten. Privatsphäre und örtliche Regeln beachten.",13,MUTED));
         libraryTitle=ui.title("Aufnahmen",21,TEXT);
         libraryTitle.setPadding(0,ui.dp(11),0,0);ui.add(page,libraryTitle);
@@ -79,6 +111,15 @@ public final class DashcamActivity extends Activity {
         });
         setContentView(scroll);
     }
+    private Switch toggle(LinearLayout box,int label,boolean on){
+        Switch s=new Switch(this);s.setText(label);s.setChecked(on);s.setTextColor(TEXT);s.setMinHeight(ui.dp(48));
+        ui.add(box,s);return s;
+    }
+    private void setAutomatic(boolean on){
+        automatic.setChecked(on);
+        DashBackup.prefs(this).edit().putBoolean("auto",on).putInt("camera",selected).apply();
+        if(!on && DashcamService.automaticTrip!=0)command(DashcamService.STOP);
+    }
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);
         out.putInt("camera",selected);
@@ -86,19 +127,21 @@ public final class DashcamActivity extends Activity {
     }
     @Override public void onResume(){
         super.onResume();
+        DashAuto.resume(this);
         cameras=DashCameras.find(getSystemService(CameraManager.class));
         if(DashcamService.active)selected=DashcamService.mode;
-        else if(!cameras.available(selected))selected=cameras.first();
+        else if(!cameras.available(selected))selected=cameras.available(DashCameras.FRONT)?DashCameras.FRONT:cameras.first();
+        backup.setChecked(DashBackup.enabled(this));
         options();nextList=0;refresh.run();
     }
-    @Override public void onPause(){timer.removeCallbacks(refresh);super.onPause();}
+    @Override public void onPause(){DashAuto.pause(this);timer.removeCallbacks(refresh);super.onPause();}
     private void options(){
         choices.removeAllViews();
         for(int i=0;i<3;i++){
             if(!cameras.available(i))continue;
             int mode=i;
             Button b=ui.button(DashCameras.LABEL[i],selected==i?ACCENT:TEXT,selected==i,()->{
-                selected=mode;options();
+                selected=mode;DashBackup.prefs(this).edit().putInt("camera",mode).apply();options();
             });
             b.setTextSize(13);
             b.setEnabled(!DashcamService.active);
@@ -131,11 +174,16 @@ public final class DashcamActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
-        if(code!=CAMERA)return;
+        if(code!=CAMERA && code!=AUTO_CAMERA)return;
         if(results.length==0 || results[0]!=PackageManager.PERMISSION_GRANTED){note("Die Dashcam braucht Kamerazugriff.");return;}
         cameras=DashCameras.find(getSystemService(CameraManager.class));
-        if(!cameras.available(selected))selected=cameras.first();
+        if(!cameras.available(selected))selected=cameras.available(DashCameras.FRONT)?DashCameras.FRONT:cameras.first();
         options();
+        if(code==AUTO_CAMERA){
+            if(selected>=0 && !DriveService.driving && !VehicleDashboard.moving())setAutomatic(true);
+            else note("Kamera und Fahrtstatus prüfen.");
+            return;
+        }
         if(selected>=0 && !DashcamService.active)record();
     }
     private final Runnable refresh=new Runnable(){
@@ -162,10 +210,16 @@ public final class DashcamActivity extends Activity {
     private void list(){
         library.removeAllViews();
         List<File> clips=files.list();
+        int waiting=0;
+        for(File f:clips)if(DashClips.pending(f))waiting++;
+        String message=!DashBackup.enabled(this)?"NAS-Übertragung aus":
+                !NasJob.prefs(this).getBoolean("on",false)?"Zuerst unter Einstellungen die automatische NAS-Sicherung einrichten.":
+                DashBackup.prefs(this).getString("status","Nur im Heim-WLAN · Ordner Dashcam");
+        updateText(backupState,message+(waiting>0?" · "+waiting+" ausstehend":""));
         libraryTitle.setText(getString(R.string.dash_count,clips.size()));
         if(clips.isEmpty())ui.add(library,ui.text("Abgeschlossene Clips erscheinen hier.",14,MUTED));
         for(File f:clips){
-            Button row=ui.button(title(f)+(DashClips.saved(f)?"  ·  gesichert":""),DashClips.saved(f)?ACCENT:TEXT,false,()->menu(f));
+            Button row=ui.button(title(f)+(DashClips.saved(f)?"  ·  geschützt":"")+(DashClips.pending(f)?"  ·  wartet":""),DashClips.saved(f)?ACCENT:TEXT,false,()->menu(f));
             row.setTextSize(14);row.setMaxLines(2);ui.add(library,row);
         }
         nextList=SystemClock.elapsedRealtime()+5000;revision=DashcamService.libraryChange;
@@ -182,12 +236,12 @@ public final class DashcamActivity extends Activity {
                 try{
                     export=file;
                     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("video/mp4")
-                            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,export.getName()),EXPORT);
+                            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,DashClips.name(export)),EXPORT);
                 }catch(ActivityNotFoundException e){note("Export nicht verfügbar");}
             }else if(i==2){
-                new DriveDialog(this).setTitle("Clip löschen?").setMessage(title(file))
+                new DriveDialog(this).setTitle("Clip löschen?").setMessage(title(file)+(DashClips.pending(file)?" · Die NAS-Sicherung steht noch aus.":""))
                         .setNegativeButton("Abbrechen",null).setPositiveButton("Löschen",(dialog,n)->{
-                            if(!file.delete())note("Clip nicht gefunden");list();
+                            if(!DashClips.remove(file))note("Clip nicht gefunden");list();
                         }).show();
             }else{
                 try{files.protect(file);}catch(IOException e){note("Clip nicht mehr vorhanden.");}

@@ -18,8 +18,8 @@ import org.json.JSONArray;
 public final class NasJob extends JobService {
     private static final int ID=1021;
     private volatile JobParameters current;
-    private static SharedPreferences prefs(Context c){return c.getSharedPreferences("nas",MODE_PRIVATE);}
-    private static String wifi(Context c){
+    static SharedPreferences prefs(Context c){return c.getSharedPreferences("nas",MODE_PRIVATE);}
+    static String wifi(Context c){
         try{
             ConnectivityManager cm=c.getSystemService(ConnectivityManager.class);
             NetworkCapabilities nc=cm.getNetworkCapabilities(cm.getActiveNetwork());
@@ -95,16 +95,17 @@ public final class NasJob extends JobService {
                 try{
                     keys.save(path+"|"+network,login);
                     p.edit().putBoolean("on",true).putString("dest",path).putString("wifi",network).apply();
-                    schedule(a);dialog.dismiss();
+                    schedule(a);DashBackup.schedule(a,true);dialog.dismiss();
                     Toast.makeText(a,"NAS-Sicherung eingeplant",Toast.LENGTH_LONG).show();
                 }catch(Exception e){pass.setError("Android-Schlüsselspeicher nicht verfügbar");}
             });
         });
         passwords.addKeyButton(a,ui,box);
         if(p.getBoolean("on",false)){
-            ui.action(box,"Jetzt erneut sichern",DriveUi.BLUE,()->{schedule(a);dialog.dismiss();});
+            ui.action(box,"Jetzt erneut sichern",DriveUi.BLUE,()->{schedule(a);DashBackup.schedule(a,true);dialog.dismiss();});
             ui.action(box,"Ausschalten und Zugang entfernen",DriveUi.AMBER,()->{
-                p.edit().clear().apply();keys.clear();a.getSystemService(JobScheduler.class).cancel(ID);dialog.dismiss();
+                p.edit().clear().apply();keys.clear();a.getSystemService(JobScheduler.class).cancel(ID);
+                DashBackup.enable(a,false);dialog.dismiss();
             });
         }
         dialog.show();

@@ -89,12 +89,13 @@ final class DriveLights {
         ui.add(box,ui.text("Gelb zeigt eine aktuelle Meldung. Das Allradsymbol in der Akzentfarbe bedeutet Pumpenansteuerung über 0 % nach vorläufiger Zuordnung. Daraus lässt sich keine Kraftverteilung ableiten.",14,MUTED));
         ui.add(box,ui.text("Ein Fragezeichen bedeutet kein aktuelles Signal. Das Gateway kann Meldungen filtern. Die Abfragen teilen sich den Adapter mit den übrigen Messwerten und können kurze Eingriffe verpassen.",14,MUTED));
         long vehicle=db.activeVehicle();
-        for(String key:new String[]{"espRead","haldexRead"}){
+        ui.add(box,ui.text("Rahmen in „Fahren“ bei aktuellen Signalen. ABS blinkt rot, ESP gelb und 4×4 grün. Bei mehreren Meldungen hat ABS Vorrang vor ESP und 4×4.",14,MUTED));
+        for(String key:new String[]{"espRead","haldexRead","border"}){
             String pref=Cockpit97.key(db,key);
             CheckBox option=new CheckBox(a);
-            option.setText("espRead".equals(key)?"ESP, TC und ABS mitlesen":"4Motion am Fahrzeug vorhanden · mitlesen");
+            option.setText("border".equals(key)?"Blinkender Rahmen in Fahren":"espRead".equals(key)?"ESP, TC und ABS mitlesen":"4Motion am Fahrzeug vorhanden · mitlesen");
             option.setMinHeight(ui.dp(50));option.setTextColor(TEXT);
-            option.setChecked("1".equals(db.get(pref,"0")));
+            option.setChecked("1".equals(db.get(pref,"border".equals(key)?"1":"0")));
             option.setOnClickListener(v->{
                 if(vehicle!=db.activeVehicle() || !VwCluster.golfTdi(db) || VehicleDashboard.moving()){
                     option.setChecked(!option.isChecked());
