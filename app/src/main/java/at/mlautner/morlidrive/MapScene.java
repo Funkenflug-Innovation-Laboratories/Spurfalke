@@ -719,6 +719,12 @@ final class MapScene extends FrameLayout implements SensorEventListener {
     private int anchor(int height){
         return centerY(height,barHeight(upperBar,true),below(true),tilted && !prefs.getBoolean("northUp",false));
     }
+    int displayCenterY(){return anchor(getHeight());}
+    void drawForDisplay(android.graphics.Canvas canvas){
+        long time=getDrawingTime();
+        drawChild(canvas,map,time);
+        if(arrow.getVisibility()==VISIBLE)drawChild(canvas,arrow,time);
+    }
     static int surfaceHeight(int height,int cy,int top,int bottom,boolean tilted){
         // Size the tile buffer for the fully expanded viewport even with bars
         // visible. A fade must not recreate the buffer or change perspective.

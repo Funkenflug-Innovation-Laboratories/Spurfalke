@@ -20,6 +20,8 @@ public final class DriveService extends android.app.Service implements android.l
     private Cockpit97 sharedCockpit;
     private long refreshCockpit;
     private VehicleIdentity checkedVin;
+    private final BreakReminder breaks=new BreakReminder();
+    private final RideTimer rideTimer=new RideTimer();
     private Store store;
     private String obdMac = "";
     private TripEngine engine = new TripEngine();
@@ -38,6 +40,7 @@ public final class DriveService extends android.app.Service implements android.l
             }
             ensureVehicle();
             Navigator.tick(DriveService.this,latest);
+            DriveVoices.tick(DriveService.this,now);
             SpeedLimits.request(DriveService.this,latest,now);
             long vehicle=store.activeVehicle();
             if(obd!=null){
@@ -46,6 +49,24 @@ public final class DriveService extends android.app.Service implements android.l
             }
             ObdClient.Snapshot data=ObdClient.latest;
             if(data!=null && !data.adapter.equals(store.obdMac()))data=null;
+            if(driving){
+                double speed=SpeedDial.liveObd(data,now);
+                TripEngine.Fix fix=latest;
+                if(!Double.isFinite(speed) && fix!=null && fix.valid() && now>=fix.mono && now-fix.mono<=3000)
+                    speed=fix.kmh;
+                android.content.SharedPreferences prefs=NavTools.prefs(DriveService.this);
+                if(breaks.due(now,speed,VoiceEvent.LONG.enabled(prefs),VoiceEvent.TRAFFIC.enabled(prefs))
+                        && DriveVoices.clearToSpeak(RouteOverlay.active,fix,now)
+                        && NavTools.announce(DriveService.this,breaks.trafficReason?VoiceEvent.TRAFFIC:VoiceEvent.LONG))breaks.spoken(now);
+                RideTimer.Frequency mode=VoiceEvent.RIDE.enabled(prefs) && !ObdShare.receiving(now)
+                        ?RideTimer.Frequency.of(prefs.getString(RideTimer.KEY,"OFF")):RideTimer.Frequency.OFF;
+                if(rideTimer.due(now,speed,mode,prefs.getInt(RideTimer.MIN,10),prefs.getInt(RideTimer.MAX,15))
+                        && NavTools.quietForRide(now)
+                        && DriveVoices.clearToSpeak(RouteOverlay.active,fix,now)){
+                    NavTools.announce(DriveService.this,VoiceEvent.RIDE);
+                    rideTimer.restart();
+                }
+            }
             if(Edition.OBD){
                 history.collect(vehicle,now,data,latest,tripMeters);
                 regeneration.collect(store,vehicle,now,data);
@@ -174,11 +195,15 @@ public final class DriveService extends android.app.Service implements android.l
         ObdShare.stopAll();
         if(trip>=0)store.end(trip,Math.max(tripStarted,System.currentTimeMillis()));
         observedVehicle=vehicle;
+        breaks.reset();
+        rideTimer.reset();
+        DriveVoices.clear();
         trip=-1;driving=false;tripMeters=0;
         engine=new TripEngine();
         pre.clear();trail.clear();fuel.clear();history.clear();regeneration.clear();
     }
     private void beginTrace(boolean buffered){
+        DriveVoices.queue(VoiceEvent.START,android.os.SystemClock.elapsedRealtime(),null);
         trail.clear();
         if(Edition.OBD)fuel.start(store);
         if(buffered)for(TripEngine.Fix point:pre){
@@ -203,6 +228,10 @@ public final class DriveService extends android.app.Service implements android.l
         }else if(event==TripEngine.Event.STOP)finishTrip(wall);
     }
     private void finishTrip(long wall){
+        breaks.reset();
+        rideTimer.reset();
+        DriveVoices.clear();
+        VoicePlayer.stopAutomatic();
         if(trip<0)return;
         store.end(trip,Math.max(tripStarted,wall));
         NasJob.schedule(this);
@@ -331,6 +360,8 @@ public final class DriveService extends android.app.Service implements android.l
     public void onDestroy() {
         ObdShare.stopAll();
         regeneration.clear();
+        VoicePlayer.stopAutomatic();
+        if(RouteOverlay.active==null)NavTools.closeVoice();
         obdGeneration++;
         ObdClient obdClient = this.obd;
         if (obdClient != null) {
@@ -345,6 +376,7 @@ public final class DriveService extends android.app.Service implements android.l
             this.store.end(j, Math.max(tripStarted,latest != null ? latest.wall : System.currentTimeMillis()));NasJob.schedule(this);SyncJob.schedule(this,store);
         }
         this.handler.removeCallbacksAndMessages(null);
+        DriveVoices.clear();
         this.store.close();
         trail.clear();fuel.clear();
         history.clear();

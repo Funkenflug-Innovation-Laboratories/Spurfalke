@@ -1,5 +1,15 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.16 · Build 42
+
+Alle 251 Android-Unit-Tests und die fünf Java-Testprogramme bestanden. Android Lint meldete 0 Fehler und 88 Warnungen. Die signierte APK trägt dieselbe Signatur wie Build 41. Die Prüfung der APK und des Quellstands ergab keine mitgelieferten Audiodateien.
+
+Auf einem Galaxy A71 und einem Galaxy A53 wurde die reguläre App von Build 41 auf 42 aktualisiert. Die vorhandenen Aufnahmen waren weiterhin in der Bibliothek sichtbar. Auf beiden Geräten wurden der Hauptschalter aus- und wieder eingeschaltet, ein eigenes Intervall gespeichert, der Modus **Entspannt · 10–15 Min.** erneut gewählt und die sechs Anlässe geprüft.
+
+Die automatisierten Tests decken unter anderem die getrennten Schalter für Sprüche und Navigation, die Pause einzelner Einträge, feste und zufällige Intervalle, Wartezeiten bei Stillstand und die Auswahl ohne Wiederholung ab. Die Prüfung der Fahrzeit und der verpassten Abbiegungen erfolgte mit simulierten Fahrdaten. Eine Probefahrt mit Build 42 steht aus.
+
+Die gleichzeitige Aufnahme mit zwei Kameras und die neuen Messwerte für 4Motion und ABS wurden an unterstützter Hardware noch nicht bestätigt. [Hinweise zu Diagnose und Cockpit-Symbolen](HARDWARE.md#symbole-im-cockpit)
+
 ## Android CAR 1.0.10 · Build 35
 
 Die signierte APK lief als Update auf Galaxy A71 und Galaxy A53. Bei beiden Geräten stimmte die installierte Datei mit der lokalen APK überein. Das A71 hatte einen OBD-Adapter eingerichtet, bekam aber keine Fahrzeugdaten. Mit freigegebener Karte und aktuellem GPS zeigte das A53 auf Platz 1 „Karte live · OBD offline“. Der Kartenausschnitt mit Positionspfeil blieb über mehrere Bildwechsel sichtbar. Die Messfelder waren ausgeblendet.

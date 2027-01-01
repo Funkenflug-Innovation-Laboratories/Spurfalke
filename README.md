@@ -10,7 +10,7 @@ Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Edition
 
 | Signierte APK | Einsatz |
 | --- | --- |
-| [CAR 1.0.10](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.10/Spurfalke-CAR-1.0.10.apk) | Pkw mit GPS und optionalem OBD-Adapter |
+| [CAR 1.0.16](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.16/Spurfalke-CAR-1.0.16.apk) | Pkw mit GPS und optionalem OBD-Adapter |
 | [Motorcycle 1.0.1](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/Spurfalke-Motorcycle-1.0.1.apk) | GPS und Tankbuch ohne Bluetooth-OBD |
 | [LKW 1.0.1](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/Spurfalke-LKW-1.0.1.apk) | Testversion mit GPS und Standard-OBD |
 
@@ -18,7 +18,34 @@ Alle Editionen nutzen das Pkw-Profil. Die Routenplanung prüft keine Lkw-Beschr�
 
 Mit **0°** richtest du die Karte in Fahrtrichtung aus. Die Karte hält die Position beim Einblenden der Leisten. CAR fragt fehlende Tank- und Ölwerte erneut ab. Welche Werte ankommen, hängt vom Fahrzeug und vom OBD-Adapter ab.
 
-[Versionshinweise](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.10) · [SHA-256 CAR](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.10/SHA256SUMS.txt) · [SHA-256 Motorcycle und LKW](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/SHA256SUMS.txt) · [Testergebnisse](docs/PRUEFUNG.md) · [Alle Releases](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)
+[Versionshinweise](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.16) · [SHA-256 CAR](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.16/SHA256SUMS.txt) · [SHA-256 Motorcycle und LKW](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/SHA256SUMS.txt) · [Testergebnisse](docs/PRUEFUNG.md) · [Alle Releases](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)
+
+## Android CAR 1.0.16 · Build 42
+
+Unter **Einstellungen → Karte und Navigation → Voice Lines und Stimmen** steuerst du die Sprüche und die Sprach-Engine. Die zufälligen Sprüche sind bei einer Neuinstallation aus. Die APK enthält keine Sprachaufnahmen. Du kannst Texte mit einer installierten Sprach-Engine vorlesen lassen oder eigene Audiodateien importieren.
+
+| Du möchtest … | So geht’s |
+| --- | --- |
+| Alle automatischen Sprüche und Pausenansagen abschalten | **Automatische Sprüche** ausschalten. Navigationshinweise und Hörproben bleiben unverändert. |
+| Nur die zufälligen Sprüche abschalten | Unter **Unterwegs** die Option **Aus** wählen. |
+| Die Häufigkeit festlegen | Unter **Unterwegs** eine Zeitspanne wählen oder unter **Eigenes Intervall** zwei Werte von 1 bis 180 Minuten eintragen. Zwei gleiche Werte ergeben einen festen Abstand. |
+| Einen Anlass abschalten | **Anlässe auswählen** öffnen. Fahrtbeginn, lange Fahrt, Stop-and-go, verpasste Abbiegung, Ankunft und Tankvorgang lassen sich einzeln schalten. |
+| Einen Spruch pausieren | Eintrag öffnen, **Diesen Spruch automatisch abspielen** ausschalten und speichern. Die Zuordnungen bleiben erhalten. |
+
+**Eigene Sprüche einrichten**
+
+1. Tippe auf **Neue Voice Line** oder **Audiodatei importieren**. Für eine Aufnahme gelten maximal 60 Sekunden und 12 MB. Die importierte Kopie bleibt im privaten App-Speicher. Beim Löschen bleibt das Original erhalten.
+2. Stelle Lautstärke, Tempo und Tonhöhe ein. Für Texte kannst du zusätzlich die Sprach-Engine und eine installierte Stimme auswählen. Mit **Anhören** testest du den Klang.
+3. Wähle **Unterwegs** oder einen oder mehrere Anlässe aus und speichere den Eintrag. Ohne Auswahl ist er nur manuell abspielbar. Für automatische Ansagen müssen auch die allgemeinen Sprachansagen aktiviert sein.
+
+**Entspannt** wählt ab dem ersten zufälligen Spruch jeweils 10 bis 15 Minuten Fahrzeit. Unter 8 km/h pausiert der Zähler. Die Zufallsauswahl spielt alle passenden Einträge vor der nächsten Runde. Bei festen Anlässen wechseln sie sich der Reihe nach ab. Navigation hat Vorrang und kann die Wiedergabe verzögern. Ein Zweitdisplay, das gerade Daten empfängt, bleibt bei automatischen Sprüchen stumm.
+
+### Weitere Änderungen seit 1.0.10
+
+- **Zweitdisplay** zeigt die Karte ohne OBD-Werte im Vollbild und unterstützt höhere Auflösungen. [Einrichtung und Bluetooth-API](docs/BLUETOOTH-API.md)
+- **Dashcam** nimmt nach manuellem Start lokal und ohne Ton auf. Die App behält pro Kamera drei abgeschlossene ungeschützte Clips und den laufenden Abschnitt. **Szene sichern** schützt den laufenden und den vorherigen Abschnitt. Zwei Kameras gleichzeitig sind nur auf unterstützten Geräten verfügbar.
+- **Diagnose** bündelt die Fehlercodes. Für den Golf VII Diesel mit 4Motion stehen zusätzliche Abfragen und optionale Cockpit-Symbole zur Verfügung. Die Zuordnung der Live-Signale ist experimentell. [Hardware und Grenzen](docs/HARDWARE.md#symbole-im-cockpit)
+- **Pausenempfehlung** kann nach zwei Stunden Fahrt oder zehn Minuten Stop-and-go eine Ansage auslösen. Beide Anlässe lassen sich separat abschalten.
 
 ## Android CAR 1.0.10 · Build 35
 
@@ -80,9 +107,9 @@ Bei einem kurzen Sicherungspasswort erzeugt die App einmalig einen zusätzlichen
 
 - **MorliDrive 0.7.0** und die **0.9.x-Testreihe** gehören zum [Vorgängerprojekt](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive). Die Markierung „Latest“ auf GitHub gilt jeweils für das einzelne Repository.
 - **Spurfalke ab 1.0.0** hat eigene App-Kennungen. Wer neu einsteigt, kann die APK oben direkt installieren.
-- Wer **CAR 1.0.10 (Build 35)** bereits installiert hat, verwendet dieselbe APK und muss sie nicht erneut installieren.
+- Wer **CAR 1.0.16 (Build 41)** verwendet, kann Build 42 als Update installieren. Einstellungen und importierte Aufnahmen bleiben dabei erhalten.
 
-**Frühere Versionen** · [CAR 1.0.9](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.9) · [CAR 1.0.8](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.8) · [CAR 1.0.7](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.7) · [CAR 1.0.3](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.3) · [1.0.0 Build 2 mit APKs](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0%2B2) · [1.0.0 Build 1 als Quellstand](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0) · [MorliDrive und Spurfalke Lab bis 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive)
+**Frühere Versionen** · [CAR 1.0.10](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.10) · [CAR 1.0.9](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.9) · [CAR 1.0.8](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.8) · [CAR 1.0.7](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.7) · [CAR 1.0.3](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.3) · [1.0.0 Build 2 mit APKs](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0%2B2) · [1.0.0 Build 1 als Quellstand](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0) · [MorliDrive und Spurfalke Lab bis 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive)
 
 ## Wechsel von der Android-Testversion
 

@@ -41,9 +41,11 @@ final class NavTools {
             ui.add(box,b);
             if(i==0){
                 ui.action(box,"Testansage abspielen",DriveUi.GREEN,()->testVoice(c));
+                ui.action(box,"Voice Lines und Stimmen",DriveUi.BLUE,()->VoiceLinesActivity.open(c));
+                ui.action(box,"Pausenempfehlung",DriveUi.BLUE,()->breakOptions(c));
                 b.setOnCheckedChangeListener((v,on)->{
                     p.edit().putBoolean(key,on).apply();
-                    if(on)prepare(c);else closeVoice();
+                    if(on)prepare(c);else {VoicePlayer.stopAutomatic();closeVoice();}
                 });
             }
             if(i==2){
@@ -100,7 +102,8 @@ final class NavTools {
         return meters<=Math.max(180,speed*5)?1:0;
     }
     private static TextToSpeech tts;
-    private static boolean ready,testPending;
+    private static boolean ready;
+    private static String testPending;
     private static int generation,turn,phase,serial;
     private static long retryAt;
     private static LocalRoute spokenRoute;
@@ -128,19 +131,76 @@ final class NavTools {
         if(play(c.getApplicationContext(),phrase))phase=next;
     }
     private static void testVoice(Context c){
-        testPending=true;retryAt=0;
+        testVoice(c,"Spurfalke. Die deutschen Sprachansagen sind bereit.");
+    }
+    private static void testVoice(Context c,String phrase){
+        testPending=phrase;retryAt=0;
         if(ready)sample(c);else prepare(c);
     }
     private static void sample(Context c){
-        testPending=false;
-        if(!play(c.getApplicationContext(),"Spurfalke. Die deutschen Sprachansagen sind bereit."))
+        String text=testPending;
+        testPending=null;
+        if(!play(c.getApplicationContext(),text))
             Toast.makeText(c,"Testansage fehlgeschlagen",Toast.LENGTH_LONG).show();
     }
-    static void prepare(Context c){
-        if(!testPending && !prefs(c).getBoolean("voice",true))return;
-        if(tts==null && SystemClock.elapsedRealtime()>=retryAt)init(c.getApplicationContext(),null);
+    static void breakOptions(Context c){
+        DriveUi ui=new DriveUi(c);
+        LinearLayout box=ui.column();
+        SharedPreferences p=prefs(c);
+        ui.add(box,ui.title("Pausenansagen",21,DriveUi.ACCENT));
+        ui.add(box,ui.text("Spurfalke erkennt Stop-and-go an langsamer Fahrt mit mehreren Stopps. Zwischen zwei Hinweisen liegen mindestens 45 Minuten.",15,DriveUi.MUTED));
+        for(VoiceEvent event:new VoiceEvent[]{VoiceEvent.LONG,VoiceEvent.TRAFFIC}){
+            String key=event.setting();
+            CheckBox option=new CheckBox(c);
+            option.setText(event==VoiceEvent.LONG?"Nach zwei Stunden Fahrt":"Nach zehn Minuten Stop-and-go");
+            option.setTextColor(DriveUi.TEXT);
+            option.setMinHeight(ui.dp(48));
+            option.setChecked(p.getBoolean(key,true));
+            option.setOnCheckedChangeListener((v,on)->p.edit().putBoolean(key,on).apply());
+            ui.add(box,option);
+        }
+        if(!p.getBoolean("voice",true))
+            ui.add(box,ui.text("Automatische Ansagen sind unter „Navigation und Sprachansagen“ ausgeschaltet.",15,DriveUi.AMBER));
+        else if(!p.getBoolean(VoiceEvent.MASTER,true))
+            ui.add(box,ui.text("Automatische Sprüche sind unter „Voice Lines und Stimmen“ ausgeschaltet.",15,DriveUi.AMBER));
+        ui.action(box,"Voice Lines und Stimmen",DriveUi.BLUE,()->VoiceLinesActivity.open(c));
+        ui.action(box,"Pausenansage anhören",DriveUi.GREEN,()->{
+            VoiceLine line=VoiceLine.next(c,VoiceEvent.LONG);
+            if(line==null)line=VoiceLine.next(c,VoiceEvent.TRAFFIC);
+            if(line!=null)VoicePlayer.play(c,line,true);
+            else Toast.makeText(c,"Keine aktive Ansage.",Toast.LENGTH_SHORT).show();
+        });
+        new DriveDialog(c).setTitle("Pausenempfehlung").setView(ui.scroll(box)).setPositiveButton("Fertig",null).show();
     }
-    private static AudioAttributes attributes(){
+    static boolean busy(){return focus!=null || ready && tts.isSpeaking();}
+    static void changeEngine(Context c,String engine){
+        prefs(c).edit().putString("ttsEngine",engine).apply();
+        closeVoice();
+        retryAt=0;
+    }
+    private static long lastAutomatic=-1;
+    static boolean quietForRide(long now){
+        return (lastAutomatic<0 || now-lastAutomatic>=45000) &&
+                !busy() && !VoicePlayer.active() && !ObdShare.receiving(now);
+    }
+    static boolean announce(Context c,VoiceEvent event){
+        long now=SystemClock.elapsedRealtime();
+        if(!event.enabled(prefs(c)) || busy() || VoicePlayer.active() || ObdShare.receiving(now))return false;
+        VoiceLine line=VoiceLine.next(c,event);
+        if(line==null)return false;
+        if(!VoicePlayer.play(c,line,false))return false;
+        lastAutomatic=now;
+        VoiceLine.advance(c,line,event);
+        return true;
+    }
+    static void prepare(Context c){
+        if(testPending==null && !prefs(c).getBoolean("voice",true))return;
+        if(tts==null && SystemClock.elapsedRealtime()>=retryAt){
+            String engine=prefs(c).getString("ttsEngine","");
+            init(c.getApplicationContext(),engine.isEmpty()?null:engine);
+        }
+    }
+    static AudioAttributes attributes(){
         return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
     }
@@ -167,13 +227,14 @@ final class NavTools {
                     }
                 });
                 voiceState="bereit";
-                if(testPending)sample(c);
+                if(testPending!=null)sample(c);
             }else fallback(c,engine);
         });
         tts=engine==null?new TextToSpeech(c,callback):new TextToSpeech(c,callback,engine);
         main().postDelayed(()->{if(token==generation && !ready)fallback(c,engine);},7000);
     }
-    private static boolean german(){
+    private static boolean german(){return german(tts);}
+    static boolean german(TextToSpeech tts){
         for(Locale l:new Locale[]{Locale.GERMANY,new Locale("de","AT"),Locale.GERMAN}){
             if(tts.setLanguage(l)<TextToSpeech.LANG_AVAILABLE)continue;
             Voice v=tts.getVoice();
@@ -191,7 +252,7 @@ final class NavTools {
         String alt=null;
         if(engine==null && tts!=null)for(TextToSpeech.EngineInfo e:tts.getEngines())
             if(!e.name.equals(tts.getDefaultEngine())){alt=e.name;break;}
-        boolean test=testPending;
+        String test=testPending;
         closeVoice();
         if(alt!=null){testPending=test;init(c,alt);return;}
         retryAt=SystemClock.elapsedRealtime()+60000;
@@ -204,6 +265,7 @@ final class NavTools {
         focus=null;
     }
     private static boolean play(Context c,String phrase){
+        VoicePlayer.stop();
         release();
         manager=c.getSystemService(AudioManager.class);
         if(manager!=null){
@@ -221,6 +283,6 @@ final class NavTools {
     static void closeVoice(){
         generation++;release();
         if(tts!=null){tts.shutdown();tts=null;}
-        ready=false;spokenRoute=null;testPending=false;voiceState="aus";
+        ready=false;spokenRoute=null;testPending=null;voiceState="aus";
     }
 }

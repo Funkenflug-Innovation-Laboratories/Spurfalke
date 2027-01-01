@@ -27,3 +27,18 @@ xcuserdata/
 ios/.build/
 .DS_Store
 *.hprof
+
+# Lokale Sprachaufnahmen und Klingeltöne
+voice-lines/
+*.clip
+*.mp3
+*.m4a
+*.m4r
+*.wav
+*.aac
+*.ogg
+*.opus
+*.flac
+*.amr
+*.aiff
+*.wma

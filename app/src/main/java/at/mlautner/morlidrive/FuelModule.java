@@ -590,7 +590,10 @@ final class FuelModule {
                 if(!FuelArchive.compatible(reviewKind,FuelArchive.selection(db))){
                     activity.toast("Andere Kraftstoffsorte · Fahrzeug prüfen");return;
                 }
-                this.activity.toast(this.db.fuel(j, d, d2, d3, d4, str, z, str2,reviewKind) ? "Tankvorgang gespeichert" : "Beleg bereits übernommen");
+                boolean saved=this.db.fuel(j, d, d2, d3, d4, str, z, str2,reviewKind);
+                this.activity.toast(saved ? "Tankvorgang gespeichert" : "Beleg bereits übernommen");
+                if(saved && DriveVoices.clearToSpeak(RouteOverlay.active,DriveService.latest,android.os.SystemClock.elapsedRealtime()))
+                    NavTools.announce(activity,VoiceEvent.FUEL);
                 open();
             } catch (Exception unused) {
                 this.activity.toast("Speichern fehlgeschlagen");

@@ -142,6 +142,14 @@ final class DriveMap extends FrameLayout {
         if(scene!=null)scene.surroundingBars(top,bottom);
     }
 
+    // The passenger display adds its own attribution and controls at native size.
+    void drawForDisplay(android.graphics.Canvas canvas){
+        if(scene!=null)scene.drawForDisplay(canvas);
+        else if(raster!=null)raster.draw(canvas);
+    }
+
+    int displayCenterY(){return scene==null?getHeight()/2:scene.displayCenterY();}
+
     void zoom(int step) {
         if (raster!=null) { raster.zoom(step); return; }
         userZoom=true;

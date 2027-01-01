@@ -25,8 +25,10 @@ public final class ObdShareActivity extends Activity {
     private final TextView[] channels=new TextView[ObdShare.SLOTS];
     private TextView connection,tankTest;
     private ImageView map;
-    private TextView credit,mapHint;
-    private LinearLayout readings;
+    private TextView credit;
+    private FrameLayout content;
+    private ScrollView dashboard;
+    private PassengerMap fullscreen;
     private boolean sendMapOnly;
     private android.graphics.Bitmap shown;
     private final Map<String,TextView> fields=new LinkedHashMap<>();
@@ -67,6 +69,8 @@ public final class ObdShareActivity extends Activity {
         if(receiver!=null)receiver.cancel();
         receiver=null;
         if(map!=null)map.setImageDrawable(null);
+        if(fullscreen!=null)fullscreen.clear();
+        fullscreen=null;
         shown=null;map=null;credit=null;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
@@ -89,7 +93,10 @@ public final class ObdShareActivity extends Activity {
                     ui.dp(16)+insets.getSystemWindowInsetRight(),ui.dp(12)+insets.getSystemWindowInsetBottom());
             return insets;
         });
-        setContentView(scroll);
+        content=new FrameLayout(this);
+        dashboard=scroll;
+        content.addView(scroll,-1,-1);
+        setContentView(content);
         return body;
     }
     private void menu(){
@@ -133,6 +140,7 @@ public final class ObdShareActivity extends Activity {
             ui.add(how,ui.text("Am vorderen Handy unter Einstellungen → OBD und Sensoren → OBD teilen und Zweitdisplay einen Platz für dieses Gerät freigeben.",14,MUTED));
             ui.action(body,"Eigene Karte ohne OBD senden",BLUE,()->{sendMapOnly=true;menu();});
         }
+        ui.action(body,"Dashcam und Aufnahmen",ACCENT,()->DashcamActivity.open(this));
         ui.action(body,"Bluetooth-API anzeigen",VIOLET,this::api);
         ui.action(body,"Zurück",MUTED,this::finish);
     }
@@ -222,20 +230,16 @@ public final class ObdShareActivity extends Activity {
         map=new ImageView(this);
         map.setContentDescription("Kartenausschnitt vom Sender");
         map.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        map.setAdjustViewBounds(true);
         map.setBackground(ui.panel(SURFACE,20,0));
         map.setClipToOutline(true);
         map.setVisibility(View.GONE);
-        ui.add(body,map);
+        body.addView(map,-1,ui.dp(208));
         credit=ui.text("© OpenStreetMap-Mitwirkende · ODbL",11,MUTED);
         credit.setGravity(Gravity.CENTER);
         credit.setVisibility(View.GONE);
         ui.add(body,credit);
-        mapHint=ui.text("Fahrzeugwerte erscheinen automatisch, sobald OBD Daten liefert.",15,MUTED);
-        mapHint.setVisibility(View.GONE);
-        ui.add(body,mapHint);
-        readings=ui.column();
-        body.addView(readings,-1,-2);
+        fullscreen=new PassengerMap(this,ui,slot,this::menu);
+        content.addView(fullscreen,-1,-1);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         boolean wide=getResources().getConfiguration().screenWidthDp>=600;
         String[] keys={"kmh","rpm","tankPct","rangeKm","lph","l100","coolantC","oilC","boostBar","volts","loadPct","airGps","dpf"};
@@ -244,7 +248,7 @@ public final class ObdShareActivity extends Activity {
         LinearLayout row=null;
         int cols=wide?4:2;
         for(int i=0;i<keys.length;i++){
-            if(i%cols==0){row=ui.row();ui.add(readings,row);}
+            if(i%cols==0){row=ui.row();ui.add(body,row);}
             LinearLayout cell=ui.column();
             cell.setBackground(ui.panel(SURFACE,18,0));
             cell.setPadding(ui.dp(10),ui.dp(10),ui.dp(10),ui.dp(10));
@@ -261,9 +265,10 @@ public final class ObdShareActivity extends Activity {
             }
             fields.put(keys[i],value);
         }
-        ui.add(readings,ui.text("≈ geschätzt   ·   – kein aktueller Wert",14,MUTED));
+        ui.add(body,ui.text("≈ geschätzt   ·   – kein aktueller Wert",14,MUTED));
         ui.action(body,"Verbindung beenden",BLUE,this::menu);
-        receiver=new ObdShare.Receiver(host,slot);
+        boolean landscape=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        receiver=new ObdShare.Receiver(host,slot,landscape?DisplayMap.LANDSCAPE:DisplayMap.PORTRAIT);
         receiver.start();
         refresh.run();
     }
@@ -291,22 +296,17 @@ public final class ObdShareActivity extends Activity {
             JSONObject data=receiver.current(now);
             android.graphics.Bitmap picture=receiver.map(now);
             boolean onlyMap=picture!=null && data==null;
-            int height=onlyMap?ViewGroup.LayoutParams.WRAP_CONTENT:ui.dp(208);
-            if(map.getLayoutParams().height!=height){
-                map.getLayoutParams().height=height;
-                map.requestLayout();
-            }
-            readings.setVisibility(onlyMap?View.GONE:View.VISIBLE);
-            mapHint.setVisibility(onlyMap?View.VISIBLE:View.GONE);
-            if(picture!=shown){
+            if(picture!=shown || onlyMap!=(fullscreen.getVisibility()==View.VISIBLE)){
                 shown=picture;
-                map.setImageBitmap(picture);
-                map.setVisibility(picture==null?View.GONE:View.VISIBLE);
+                dashboard.setVisibility(onlyMap?View.GONE:View.VISIBLE);
+                if(onlyMap)fullscreen.show(picture);
+                else fullscreen.clear();
+                map.setImageBitmap(onlyMap?null:picture);
+                map.setVisibility(picture==null || onlyMap?View.GONE:View.VISIBLE);
                 credit.setVisibility(map.getVisibility());
             }
             String state=receiver.status;
-            DriveUi.updateText(connection,onlyMap?"Karte live · OBD offline":
-                    data==null && "Live".equals(state)?"Warte auf aktuelle Daten":state);
+            DriveUi.updateText(connection,data==null && "Live".equals(state)?"Warte auf aktuelle Daten":state);
             connection.setTextColor(data==null && picture==null?AMBER:GREEN);
             String test=value(data,"tankTestPct");
             tankTest.setVisibility("–".equals(test)?View.GONE:View.VISIBLE);

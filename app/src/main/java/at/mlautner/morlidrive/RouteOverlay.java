@@ -15,6 +15,7 @@ final class RouteOverlay {
         final LocalRoute route;
         final LatLong target;
         final RouteMotion.Tunnel deadReckoning=new RouteMotion.Tunnel();
+        final DriveVoices.Turn turn=new DriveVoices.Turn();
         RouteMotion estimate;
         Guidance guidance;
         long lastFix=-1,lastAttempt=-1;

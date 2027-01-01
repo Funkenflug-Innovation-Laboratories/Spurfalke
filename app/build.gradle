@@ -22,12 +22,12 @@ android {
         buildConfigField 'String', 'EDITION', '"' + edition + '"'
         minSdk 26
         targetSdk 35
-        versionCode 35
+        versionCode 42
         manifestPlaceholders = [
             labName: 'Spurfalke ' + edition,
             labIcon: edition=='Motorcycle' ? '@drawable/ic_motorcycle' : edition=='LKW' ? '@drawable/ic_lkw' : '@drawable/ic_drive'
         ]
-        versionName '1.0.10'
+        versionName '1.0.16'
         testInstrumentationRunner 'at.mlautner.morlidrive.SmokeInstrumentation'
     }
     androidResources { noCompress += ['addr','limits'] }
@@ -64,7 +64,7 @@ tasks.withType(JavaCompile).configureEach {
 def hostTestClasses = layout.buildDirectory.dir('host-test-classes')
 def compileHostTests = tasks.register('compileHostTests', JavaCompile) {
     source fileTree('src/main/java') {
-        include '**/LiveData.java', '**/TripEngine.java', '**/ObdCodec.java', '**/ReceiptParser.java'
+        include '**/Awd.java', '**/LiveData.java', '**/TripEngine.java', '**/ObdCodec.java', '**/ReceiptParser.java'
     }
     source fileTree('../tests') { include '*.java' }
     classpath = files()
@@ -76,8 +76,8 @@ def hostTests = tasks.register('hostTests') {
     group = 'verification'
     description = 'Runs the existing trip, OBD and receipt tests.'
 }
-['LiveDataTest', 'TripEngineTest', 'ObdCodecTest', 'ReceiptParserTest'].each { testClass ->
-    def runTest = tasks.register("run${testClass}", JavaExec) {
+['at.mlautner.morlidrive.AwdTest', 'LiveDataTest', 'TripEngineTest', 'ObdCodecTest', 'ReceiptParserTest'].each { testClass ->
+    def runTest = tasks.register("run${testClass.tokenize('.').last()}", JavaExec) {
         dependsOn compileHostTests
         classpath = files(hostTestClasses)
         mainClass = testClass

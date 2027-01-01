@@ -1,0 +1,15 @@
+<resources>
+    <string name="awd_no_date">Haldex-Öl · letzter Wechsel unbekannt</string>
+    <string name="awd_invalid_date">Servicedatum prüfen</string>
+    <string name="awd_copied">Bericht kopiert</string>
+    <string name="awd_stationary">Bitte erst im Stand starten.</string>
+    <string name="awd_profile">Golf-VII-Dieselprofil prüfen.</string>
+    <string name="awd_offline">OBD verbinden und Zündung einschalten.</string>
+    <string name="awd_busy">Abfrage läuft bereits.</string>
+    <string name="awd_timeout">Zeitüberschreitung · Ergebnis unvollständig</string>
+    <string name="awd_complete">Abfrage beendet</string>
+    <string name="awd_reading">Lese Daten · %1$d s</string>
+    <string name="awd_due">Ölwechsel %1$s\nNächster Termin %2$s</string>
+    <string name="awd_late">Ölwechsel %1$s\nFällig seit %2$s</string>
+    <string name="dash_count">Aufnahmen  ·  %1$d</string>
+</resources>

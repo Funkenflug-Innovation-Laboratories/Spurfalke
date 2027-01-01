@@ -39,7 +39,13 @@ final class Navigator {
             return;
         }
         Guidance g=Guidance.at(r,f);
-        if(g.offRoute(f)){
+        boolean offRoute=g.offRoute(f);
+        boolean approaching=!trip.editing && !g.end && g.gap<=25 &&
+                g.meters<=Math.max(35,Math.min(150,f.kmh*1.1)) &&
+                r.turns.containsKey(g.next) && !g.action.startsWith("Zwischenziel") &&
+                !"Geradeaus".equals(g.action);
+        trip.turn.observe(f,offRoute,approaching);
+        if(offRoute){
             if(trip.lastFix!=f.mono)trip.off++;
             trip.lastFix=f.mono;
             if(trip.off>=2 && trip.job==null && !trip.editing && (trip.lastAttempt<0 || now-trip.lastAttempt>=5000))
@@ -54,6 +60,7 @@ final class Navigator {
         if(g.arrived && !trip.editing){
             NavTools.prefs(c).edit().remove("destination").remove("stages").remove("stopPause").apply();
             trip.arrived=true;
+            DriveVoices.queue(VoiceEvent.ARRIVAL,now,null);
             arrivalUntil=now+8000;
             RouteOverlay.original=java.util.Collections.emptyList();RouteOverlay.active=null;
         }
@@ -83,6 +90,9 @@ final class Navigator {
                     RouteOverlay.active=next;
                     next.lastAttempt=old.lastAttempt;
                     tick(c,latest);
+                    long updated=SystemClock.elapsedRealtime();
+                    if(RouteOverlay.active==next && next.off==0 && old.turn.missed(updated))
+                        DriveVoices.queue(VoiceEvent.MISSED,updated,next);
                 });
             }catch(Exception failed){
                 ui.post(()->{

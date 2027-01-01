@@ -10,6 +10,7 @@ import org.json.*;
 /** Read-only car display protocol. No commands, credentials or vehicle identifiers on the wire. */
 final class ObdShare {
     static final int SLOTS=6, MAX_BYTES=4096, MAP_BYTES=48*1024;
+    static final int HD_BYTES=DisplayMap.MAX_HD*4/3+MAX_BYTES;
     static UUID uuid(int slot){
         if(slot<0 || slot>=SLOTS)throw new IllegalArgumentException("slot");
         return UUID.fromString("72d28075-a563-437c-9a03-12fe03c7bb3"+(slot+1));
@@ -69,8 +70,12 @@ final class ObdShare {
     }
 
     static JSONObject read(InputStream input)throws IOException{
+        return read(input,false);
+    }
+    static JSONObject read(InputStream input,boolean hd)throws IOException{
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-        for(int i=0;i<=MAP_BYTES;i++){
+        int limit=hd?HD_BYTES:MAP_BYTES;
+        for(int i=0;i<=limit;i++){
             int b=input.read();
             if(b<0)throw new EOFException();
             if(b=='\n'){
@@ -116,6 +121,11 @@ final class ObdShare {
         if(map==null)return json;
         return json.substring(0,json.length()-1)+",\"mapLive\":true"+
                 (map==sent?"":",\"mapJpeg\":\""+map.jpeg+"\"")+"}";
+    }
+    // A display may select one image shape after the sender offers it. No vehicle
+    // commands or changes to the grant are accepted on this connection.
+    static int displayFormat(int value){
+        return value==DisplayMap.PORTRAIT || value==DisplayMap.LANDSCAPE?value:DisplayMap.STANDARD;
     }
     static boolean sharing(){
         for(Sender s:senders)if(s!=null)return true;
@@ -200,6 +210,9 @@ final class ObdShare {
                     if(stopped)return;
                     if(!allowed(peer.getAddress(),client.getRemoteDevice().getAddress(),bonded()))continue;
                     OutputStream out=client.getOutputStream();
+                    InputStream capabilities=client.getInputStream();
+                    int format=DisplayMap.STANDARD;
+                    boolean offered=false,answered=false;
                     DisplayMap.Frame sent=null;
                     while(!stopped && bonded()){
                         long now=SystemClock.elapsedRealtime();
@@ -207,14 +220,25 @@ final class ObdShare {
                         boolean active=tick>0 && now>=tick && now-tick<=3000;
                         String json=active?frame:OFFLINE;
                         DisplayMap grant=map;
+                        if(offered && !answered && capabilities.available()>0){
+                            format=displayFormat(capabilities.read());
+                            answered=true;
+                        }
+                        boolean mapOnly=grant!=null && active && OFFLINE.equals(json);
+                        if(grant!=null)grant.requested=mapOnly?format:DisplayMap.STANDARD;
                         DisplayMap.Frame image=grant==null || !active?null:grant.current(now);
+                        if(image!=null && image.format!=DisplayMap.STANDARD && image.format!=format)image=null;
+                        if(mapOnly && !offered){
+                            json="{\"v\":1,\"online\":false,\"mapHd\":true}";
+                            offered=true;
+                        }
                         String payload=withMap(json,image,sent);
                         if(stopped)return;
                         if(grant!=map)continue;
                         out.write((payload+"\n").getBytes(StandardCharsets.UTF_8));
                         out.flush();
                         sent=image;
-                        status=!OFFLINE.equals(json)?"Verbunden · sendet":image!=null?"Verbunden · sendet Karte":
+                        status=active && !OFFLINE.equals(frame)?"Verbunden · sendet":image!=null?"Verbunden · sendet Karte":
                                 grant!=null?"Verbunden · wartet auf Karte":"Verbunden · wartet auf OBD";
                         Thread.sleep(1000);
                     }
@@ -226,9 +250,15 @@ final class ObdShare {
         }
     }
 
+    private static volatile long lastReceived=-1;
+    static boolean receiving(long now){
+        long last=lastReceived;
+        return last>=0 && now>=last && now-last<=3500;
+    }
     static final class Receiver extends Thread {
         final BluetoothDevice host;
         final int slot;
+        final int format;
         volatile BluetoothSocket socket;
         volatile boolean stopped;
         volatile long last,deadline;
@@ -247,15 +277,18 @@ final class ObdShare {
             Object jpeg=incoming.remove("mapJpeg");
             if(!Boolean.TRUE.equals(incoming.opt("mapLive")))picture=null;
             else if(jpeg!=null){
-                picture=jpeg instanceof String?DisplayMap.decode((String)jpeg):null;
+                picture=jpeg instanceof String?DisplayMap.decode((String)jpeg,format):null;
                 pictureAt=now;
             }else if(!connected(now))picture=null;
             data=live?incoming:null;
             last=now;
         }
         Receiver(BluetoothDevice host,int slot){
+            this(host,slot,DisplayMap.STANDARD);
+        }
+        Receiver(BluetoothDevice host,int slot,int format){
             super("OBD-Empfang");
-            this.host=host;this.slot=slot;
+            this.host=host;this.slot=slot;this.format=displayFormat(format);
         }
         void cancel(){stopped=true;interrupt();close(socket);}
         JSONObject current(long now){
@@ -272,10 +305,18 @@ final class ObdShare {
                     deadline=SystemClock.elapsedRealtime()+12000;
                     socket.connect();
                     InputStream in=new BufferedInputStream(socket.getInputStream());
+                    boolean hd=false;
                     while(!stopped){
                         deadline=SystemClock.elapsedRealtime()+6000;
-                        JSONObject incoming=read(in);
+                        JSONObject incoming=read(in,hd);
+                        if(!hd && format!=DisplayMap.STANDARD && Boolean.TRUE.equals(incoming.opt("mapHd"))){
+                            OutputStream reply=socket.getOutputStream();
+                            reply.write(format);
+                            reply.flush();
+                            hd=true;
+                        }
                         receive(incoming,SystemClock.elapsedRealtime());
+                        lastReceived=last;
                         status=data==null?"Verbunden · wartet auf OBD":"Live";
                     }
                 }catch(IOException | SecurityException lost){

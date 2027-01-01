@@ -400,6 +400,7 @@ public final class MainActivity extends android.app.Activity {
         device.addView(new PhoneBattery(this),-1,dp(19));
         add(header,device,68,-1,0);
 
+        driveLights=new DriveLights(this,store,root);
         regenerationBar=ui.title("",14,0xff9aebd2);
         regenerationBar.setBackground(ui.panel(0xff10332f,10,0xff2e6856));
         regenerationBar.setGravity(Gravity.CENTER);
@@ -522,6 +523,7 @@ public final class MainActivity extends android.app.Activity {
             Runnable action;
             switch(name) {
                 case "Navi": icon=R.drawable.ic_nav; action=this::navigation; break;
+                case "Dashcam": icon=R.drawable.ic_dashcam; color=DriveUi.RED; action=()->DashcamActivity.open(this); break;
                 case "Radar": icon=R.drawable.ic_radar; color=DriveUi.AMBER; action=()->mark(name); break;
                 case "Gefahr": icon=R.drawable.ic_warning; color=DriveUi.RED; action=()->mark(name); break;
                 case "Parken": icon=R.drawable.ic_park; action=()->mark(name); break;
@@ -569,6 +571,7 @@ public final class MainActivity extends android.app.Activity {
     }
 
     private TextView extraMetrics,regenerationBar;
+    private DriveLights driveLights;
     private boolean offered;
     private void offerRoute(){
         if(offered || RouteOverlay.active!=null || NavTools.saved(this)==null || !driveShown || !introSeen() || !hasGps())return;
@@ -1210,6 +1213,8 @@ public final class MainActivity extends android.app.Activity {
 
         panel.group("Karte und Navigation",R.drawable.ic_nav,DriveUi.BLUE);
         panel.action("Navigation und Sprachansagen","route stimme tunnel gps",()->NavTools.options(this));
+        panel.action("Pausenempfehlung","stau verkehr stop and go roochen pause sprache",()->NavTools.breakOptions(this));
+        panel.action("Voice Lines und Stimmen","audio sound datei engine tonhöhe lautstärke pause sprache tts",()->VoiceLinesActivity.open(this));
         panel.action("Karte und Offline-Daten","download regionen",this::mapSettings);
         panel.action("Kartenbewegung und Leisten","zoom",()->MotionOptions.show(this));
         panel.action("Radar, Gefahr und Parken verwalten","markierungen sync api",new MainActivity$$ExternalSyntheticLambda55(this));
@@ -1221,9 +1226,17 @@ public final class MainActivity extends android.app.Activity {
             panel.action("Verbindung testen","obd diagnose",this::obdCheck);
             panel.action("Live-Sensoren","öl temperatur verbrauch",this::openSensors);
             panel.action("Sensoraufzeichnung und Warnungen","obd grenzwerte",()->Telemetry.settings(this,store));
+            panel.group("Diagnose",R.drawable.ic_drive_awd,DriveUi.AMBER);
             panel.action("Fahrzeugstatus und Fehlercodes","diagnose",()->Faults.show(this));
+            if(VwCluster.golfTdi(store)){
+                panel.action("4Motion · Diagnose und Ölwechsel","haldex allrad abs pumpe",()->AwdPanel.show(this,store));
+                panel.action("Symbole im Cockpit","esp esb esc asr tc abs allrad 4motion eingriff lampe",()->DriveLights.options(this,store));
+            }else if(!Edition.TRUCK)panel.action("4Motion · Golf VII Diesel","haldex allrad abs esp tc",()->new DriveDialog(this)
+                    .setTitle("4Motion-Diagnose").setMessage("Für die erweiterten Messwerte ist ein Golf-VII-Dieselprofil erforderlich. Nur bei vorhandenem Allrad verwenden.")
+                    .setNegativeButton("Schließen",null).setPositiveButton("Fahrzeugprofil",(d,n)->VehicleCatalog.show(this,store)).show());
         }
         panel.group("Cockpit und Bedienung",R.drawable.ic_dial,DriveUi.VIOLET);
+        panel.action("Dashcam und Aufnahmen","kamera front hinten video aufnahme clips",()->DashcamActivity.open(this));
         panel.lock();
         panel.action(Edition.OBD?"GPS, Anzeige und Bluetooth":"GPS und Anzeige","aufzeichnung",this::displaySettings);
         panel.action("Farben und Tempoanzeige","geschwindigkeit",()->Palette.options(this));
@@ -1667,6 +1680,7 @@ public final class MainActivity extends android.app.Activity {
             speed.refreshSpeed();
             DriveUi.updateText(totalDistance,store.calibrated()?"Gesamt · "+layout97.value(2,null):"Gesamt · nicht kalibriert");
             DriveUi.updateText(this.clock,new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(new java.util.Date()));
+            driveLights.update();
             DriveUi.updateText(this.trip,layout97.value(layout97.top,ObdClient.latest));
             DriveUi.updateText(this.odo,layout97.value(layout97.bottom,ObdClient.latest));
             directions.update(fix);

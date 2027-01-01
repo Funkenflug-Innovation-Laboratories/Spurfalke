@@ -2,7 +2,7 @@ package at.mlautner.morlidrive;
 
 /* JADX INFO: loaded from: classes.dex */
 final class CockpitActions {
-    static final String[] DEFAULT = {"Navi", "Radar", "Gefahr", "Tanken", "Parken", "Fahrten", "Fahrzeug", "Taxometer"};
+    static final String[] DEFAULT = {"Navi", "Radar", "Gefahr", "Dashcam", "Tanken", "Parken", "Fahrten", "Fahrzeug", "Taxometer"};
     private final Store db;
 
     CockpitActions(Store store) {

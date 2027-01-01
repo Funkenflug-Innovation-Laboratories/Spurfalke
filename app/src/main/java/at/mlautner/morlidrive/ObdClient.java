@@ -5,9 +5,13 @@ final class ObdClient implements AutoCloseable {
     volatile boolean recordExtra;
     private volatile VwCluster cluster;
     private volatile boolean golfTdi;
+    private volatile long awdVehicle=-1;
+    private final ChassisMonitor chassis=new ChassisMonitor();
     private long clusterRetry;
     void configureCluster(Store store){
         golfTdi=mac.equals(store.obdMac()) && VwCluster.golfTdi(store);
+        awdVehicle=golfTdi?store.activeVehicle():-1;
+        chassis.configure(store,awdVehicle);
         if(!"CAR".equals(BuildConfig.EDITION) || !mac.equals(store.obdMac()) ||
                 !"1".equals(store.get(Cockpit97.key(store,"vwCluster"),"0"))){
             cluster=null;
@@ -352,6 +356,9 @@ final class ObdClient implements AutoCloseable {
                     }
                 }
             }
+            if(AwdPanel.busy())AwdPanel.poll(mac,awdVehicle,cmd->exchange(s,in,out,cmd,5000));
+            else if(scanUntil<=SystemClock.elapsedRealtime())
+                chassis.poll(cmd->exchange(s,in,out,cmd,3000),()->listenEsp(s,in,out));
             if(scanUntil>SystemClock.elapsedRealtime()){
                 scanUntil=0;
                 diagnostic=Faults.decode(exchange(s,in,out,"03",8000));
@@ -437,7 +444,32 @@ final class ObdClient implements AutoCloseable {
                 clusterRetry=0;
                 if(!closed && current==cluster)latest=readings.snapshot(mac,current);
             }
-            if(!got){status="OBD: keine ECU-Daten";if(++noData>=2)break;}else noData=0;Thread.sleep(150);}}catch(SecurityException denied){if (!closed) status = "OBD: Bluetooth-Berechtigung fehlt"; break;}catch(Exception e){if(!closed)status=failure;}finally{quietClose(socket);socket=null;if(!closed){VehicleIdentity.pending=null;VehicleIdentity.status="";latest=null;supported=null;}}if(!closed)try{int delay=retrySeconds(failures++);status+=" · Neuer Versuch in "+delay+" s";Thread.sleep(delay*1000L);}catch(InterruptedException ignored){}}}
+            if(!got){status="OBD: keine ECU-Daten";if(++noData>=2)break;}else noData=0;Thread.sleep(150);}}catch(SecurityException denied){if (!closed) status = "OBD: Bluetooth-Berechtigung fehlt"; break;}catch(Exception e){if(!closed)status=failure;}finally{chassis.disconnect();AwdPanel.disconnected(mac);quietClose(socket);socket=null;if(!closed){VehicleIdentity.pending=null;VehicleIdentity.status="";latest=null;supported=null;}}if(!closed)try{int delay=retrySeconds(failures++);status+=" · Neuer Versuch in "+delay+" s";Thread.sleep(delay*1000L);}catch(InterruptedException ignored){}}}
+    // A space stops ELM monitoring. Consume its prompt before any subsequent request.
+    private String listenEsp(BluetoothSocket s,InputStream in,OutputStream out)throws IOException{
+        ScheduledFuture<?> deadline=timer.schedule(()->quietClose(s),2500,TimeUnit.MILLISECONDS);
+        try{
+            out.write("ATMA\r".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            out.flush();
+            long until=SystemClock.elapsedRealtime()+180;
+            StringBuilder buffer=new StringBuilder();
+            while(SystemClock.elapsedRealtime()<until && buffer.length()<4000){
+                if(in.available()==0){SystemClock.sleep(4);continue;}
+                int b=in.read();
+                if(b<0)throw new EOFException();
+                if(b=='>')return "";
+                buffer.append((char)b);
+            }
+            out.write(' ');out.flush();
+            while(buffer.length()<8192){
+                int b=in.read();
+                if(b<0)throw new EOFException();
+                if(b=='>')return buffer.toString();
+                buffer.append((char)b);
+            }
+            throw new IOException("Zu viele CAN-Daten");
+        }finally{deadline.cancel(false);}
+    }
     private String exchange(BluetoothSocket s,InputStream in,OutputStream out,String cmd,int ms)throws IOException{ScheduledFuture<?> deadline=timer.schedule(()->quietClose(s),ms,TimeUnit.MILLISECONDS);try{out.write((cmd+"\r").getBytes(java.nio.charset.StandardCharsets.US_ASCII));out.flush();StringBuilder b=new StringBuilder();while(b.length()<8192){int c=in.read();if(c<0)throw new EOFException();if(c=='>')return b.toString();b.append((char)c);}throw new IOException("Antwort zu lang");}finally{deadline.cancel(false);}}
     private static void quietClose(BluetoothSocket s){if(s!=null)try{s.close();}catch(IOException ignored){}}
     static int retrySeconds(int failures){return 2<<Math.min(3,failures);}
