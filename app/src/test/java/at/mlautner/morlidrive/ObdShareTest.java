@@ -152,11 +152,11 @@ public class ObdShareTest {
         assertEquals("–",ObdShareActivity.value(j.put("online",false),"kmh"));
     }
 
-    @Test public void mapsExpireAndDoNotLeakIntoPlainOrOfflinePackets()throws Exception{
+    @Test public void packetsWithoutMapGrantStayPlainAndInvalidImagesAreIgnored()throws Exception{
         String plain="{\"v\":1,\"online\":true}";
         DisplayMap.Frame frame=new DisplayMap.Frame("a".repeat(5000),0);
         assertEquals(plain,ObdShare.withMap(plain,null,frame));
-        assertEquals(ObdShare.OFFLINE,ObdShare.withMap(ObdShare.OFFLINE,frame,null));
+        assertEquals(ObdShare.OFFLINE,ObdShare.withMap(ObdShare.OFFLINE,null,frame));
         JSONObject j=ObdShare.read(bytes(ObdShare.withMap(plain,frame,null)+"\n"));
         assertTrue(j.getBoolean("mapLive"));
         assertEquals(frame.jpeg,j.getString("mapJpeg"));
@@ -168,6 +168,69 @@ public class ObdShareTest {
         assertNull(r.map(10));
         assertFalse(r.data.has("mapJpeg"));
         assertThrows(IOException.class,()->ObdShare.read(bytes("x".repeat(ObdShare.MAP_BYTES+1)+"\n")));
+    }
+
+    private static DisplayMap.Frame mapFrame(){
+        android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(DisplayMap.WIDTH,DisplayMap.HEIGHT,
+                android.graphics.Bitmap.Config.ARGB_8888);
+        image.eraseColor(0xff263544);
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.JPEG,72,bytes));
+        image.recycle();
+        return new DisplayMap.Frame(android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP),100);
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void mapWorksBeforeDuringAndAfterObdAndClearsOnRevocation()throws Exception{
+        ObdShare.Receiver r=new ObdShare.Receiver(null,0);
+        DisplayMap.Frame frame=mapFrame();
+        String packet=ObdShare.withMap(ObdShare.OFFLINE,frame,null);
+        JSONObject first=ObdShare.read(bytes(packet+"\n"));
+        assertFalse(first.getBoolean("online"));
+        assertTrue(first.getBoolean("mapLive"));
+        assertEquals(4,first.length());
+        r.receive(first,100);
+        assertNull(r.current(100));
+        android.graphics.Bitmap image=r.map(100);
+        assertNotNull(image);
+        String live="{\"v\":1,\"online\":true,\"kmh\":27}";
+        r.receive(new JSONObject(ObdShare.withMap(live,frame,frame)),1100);
+        assertEquals(27,r.current(1100).getInt("kmh"));
+        assertSame(image,r.map(1100));
+        r.receive(new JSONObject(ObdShare.withMap(ObdShare.OFFLINE,frame,frame)),2100);
+        assertNull(r.current(2100));
+        assertSame(image,r.map(2100));
+        r.receive(new JSONObject(live),3100);
+        assertNull(r.map(3100));
+        assertEquals(27,r.current(3100).getInt("kmh"));
+        r.receive(new JSONObject(packet),4100);
+        assertNotNull(r.map(4100));
+        r.receive(new JSONObject(ObdShare.OFFLINE),5100);
+        assertNull(r.map(5100));
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void heartbeatsCannotReviveOrExtendAnOldMap()throws Exception{
+        ObdShare.Receiver r=new ObdShare.Receiver(null,0);
+        DisplayMap.Frame frame=mapFrame();
+        String image=ObdShare.withMap(ObdShare.OFFLINE,frame,null);
+        String heartbeat=ObdShare.withMap(ObdShare.OFFLINE,frame,frame);
+        r.receive(new JSONObject(image),100);
+        assertNotNull(r.map(3600));
+        assertNull(r.map(3601));
+        r.receive(new JSONObject(heartbeat),3800);
+        assertNull(r.map(3800));
+        r.receive(new JSONObject(image),4000);
+        r.receive(new JSONObject(heartbeat),7000);
+        r.receive(new JSONObject(heartbeat),10000);
+        assertNotNull(r.map(10000));
+        assertNull(r.map(10001));
+        r.receive(new JSONObject(image),11000);
+        r.receive(new JSONObject(image).put("mapJpeg","bad"),12000);
+        assertNull(r.map(12000));
+        r.receive(new JSONObject(image),13000);
+        r.cancel();
+        assertNull(r.map(13000));
     }
 
     @Test public void receiverClearsStaleDataAndRejectsBrokenFrames()throws Exception{

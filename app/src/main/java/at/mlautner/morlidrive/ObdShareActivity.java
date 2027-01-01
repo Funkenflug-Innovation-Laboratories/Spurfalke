@@ -25,7 +25,9 @@ public final class ObdShareActivity extends Activity {
     private final TextView[] channels=new TextView[ObdShare.SLOTS];
     private TextView connection,tankTest;
     private ImageView map;
-    private TextView credit;
+    private TextView credit,mapHint;
+    private LinearLayout readings;
+    private boolean sendMapOnly;
     private android.graphics.Bitmap shown;
     private final Map<String,TextView> fields=new LinkedHashMap<>();
 
@@ -96,8 +98,9 @@ public final class ObdShareActivity extends Activity {
         Arrays.fill(channels,null);
         LinearLayout body=page("OBD teilen und Zweitdisplay");
         boolean local=!store.obdMac().isEmpty();
-        LinearLayout how=ui.card(body,local?"Dieses Gerät sendet auf Wunsch":"Dieses Gerät als Zweitdisplay",BLUE);
-        ui.add(how,ui.text("Nur das vordere Handy verbindet sich mit dem OBD-Adapter. Kopple die Handys unter Android per Bluetooth und wähle auf beiden denselben Platz.",15,TEXT));
+        boolean sending=local || sendMapOnly || ObdShare.sharing();
+        LinearLayout how=ui.card(body,sending?"Dieses Gerät sendet auf Wunsch":"Dieses Gerät als Zweitdisplay",BLUE);
+        ui.add(how,ui.text("Kopple die Handys per Bluetooth und wähle auf beiden denselben Platz. Für die Karte reicht GPS am vorderen Handy. Nur Fahrzeugwerte brauchen OBD.",15,TEXT));
         if(bt==null)ui.add(how,ui.text("Bluetooth ist hier nicht verfügbar.",15,AMBER));
         else{
             if(!permitted())ui.action(how,"Geräte in der Nähe erlauben",GREEN,
@@ -105,7 +108,7 @@ public final class ObdShareActivity extends Activity {
             else if(!ready())ui.add(how,ui.text("Schalte Bluetooth in Android ein.",15,AMBER));
             ui.action(how,"Bluetooth-Einstellungen",BLUE,()->startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
         }
-        if(local){
+        if(sending){
             LinearLayout send=ui.card(body,"Freigabe für Bildschirme",GREEN);
             ui.add(send,ui.text("Gilt für das gewählte Gerät und dessen Apps bis zum Widerruf, Fahrzeugwechsel oder Ende des Fahrdienstes.",14,MUTED));
             if(!DriveService.running)ui.add(send,ui.text("Starte zuerst den Fahrdienst im Cockpit.",15,AMBER));
@@ -119,15 +122,16 @@ public final class ObdShareActivity extends Activity {
                     ui.action(send,"Platz "+(i+1)+" sperren",RED,()->{ObdShare.stop(n);menu();});
                 }
                 else if(ready() && DriveService.running)
-                    ui.action(send,"Platz "+(i+1)+" freigeben",BLUE,()->choose(n,true));
+                    ui.action(send,(local?"Platz ":"Karte auf Platz ")+(i+1)+" freigeben",BLUE,()->choose(n,true));
             }
             if(ObdShare.sharing())ui.action(send,"Alle Freigaben beenden",RED,()->{ObdShare.stopAll();menu();});
-            ui.add(body,ui.text("Für den Empfang zuerst den eigenen OBD-Adapter in Spurfalke deaktivieren.",14,MUTED));
+            if(local)ui.add(body,ui.text("Für den Empfang zuerst den eigenen OBD-Adapter in Spurfalke deaktivieren.",14,MUTED));
+            else if(!ObdShare.sharing())ui.action(body,"Als Zweitdisplay verwenden",BLUE,()->{sendMapOnly=false;menu();});
             updateChannels.run();
         }else{
             if(ready())ui.action(how,"Sender auswählen",GREEN,()->choose(0,false));
             ui.add(how,ui.text("Am vorderen Handy unter Einstellungen → OBD und Sensoren → OBD teilen und Zweitdisplay einen Platz für dieses Gerät freigeben.",14,MUTED));
-            ui.add(body,ui.text("Für den Sendebetrieb hier zuerst einen OBD-Adapter auswählen und den Fahrdienst starten.",14,MUTED));
+            ui.action(body,"Eigene Karte ohne OBD senden",BLUE,()->{sendMapOnly=true;menu();});
         }
         ui.action(body,"Bluetooth-API anzeigen",VIOLET,this::api);
         ui.action(body,"Zurück",MUTED,this::finish);
@@ -148,7 +152,7 @@ public final class ObdShareActivity extends Activity {
             id.setTextIsSelectable(true);
             ui.add(body,id);
         }
-        ui.add(body,ui.text("Bei online = false die Anzeige leeren. tankPct und rangeKm stammen vom Auto. tankEstimatePct und rangeEstimateKm sind Schätzungen. Bei Kartenfreigabe erscheint mapJpeg als Base64. Ohne mapLive das Bild löschen.",14,MUTED));
+        ui.add(body,ui.text("Bei online = false nur Fahrzeugwerte leeren. tankPct und rangeKm stammen vom Auto. tankEstimatePct und rangeEstimateKm sind Schätzungen. mapLive gilt auch ohne OBD. mapJpeg enthält das Bild als Base64. Ohne mapLive das Bild sofort löschen.",14,MUTED));
         new DriveDialog(this).setTitle("Bluetooth-API").setView(ui.scroll(body)).setNegativeButton("Zurück",null).show();
     }
     private String label(BluetoothDevice d){
@@ -185,20 +189,24 @@ public final class ObdShareActivity extends Activity {
         }catch(SecurityException denied){menu();}
     }
     private void confirm(int index,BluetoothDevice peer,String name){
-        new DriveDialog(this).setTitle("Platz "+(index+1)+" freigeben?")
-                .setMessage(name+" und Apps auf diesem Gerät können Tempo, Motordaten und Verbrauch per Bluetooth lesen. Keine GPS-Daten, FIN oder Fahrzeugbefehle.")
+        String adapter=store.obdMac();
+        boolean onlyMap=adapter.isEmpty();
+        new DriveDialog(this).setTitle((onlyMap?"Karte auf Platz ":"Platz ")+(index+1)+" freigeben?")
+                .setMessage(name+(onlyMap?" und Apps auf diesem Gerät können deinen Kartenausschnitt mit Standort, Route und Markierungen sehen. Fahrzeugwerte sind aus.":
+                        " und Apps auf diesem Gerät können Tempo, Motordaten und Verbrauch per Bluetooth lesen. Keine GPS-Daten, FIN oder Fahrzeugbefehle."))
                 .setNegativeButton("Abbrechen",null).setPositiveButton("Freigeben",(d,i)->{
                     try{
                         if(NavTools.locked(this)){notice("Bitte im Stand freigeben.");return;}
-                        if(!ready() || !ObdShare.grant(bt,index,peer,store.activeVehicle(),store.obdMac()))
+                        if(!ready() || !adapter.equals(store.obdMac()) || !ObdShare.grant(bt,index,peer,store.activeVehicle(),adapter))
                             notice("Fahrdienst, Kopplung und bereits belegte Plätze prüfen.");
+                        else if(onlyMap)ObdShare.setMap(index,true);
                     }catch(SecurityException denied){notice("Bluetooth-Berechtigung fehlt.");}
                     menu();
                 }).show();
     }
     private void confirmMap(int index){
         new DriveDialog(this).setTitle("Karte auf Platz "+(index+1)+" teilen?")
-                .setMessage(ObdShare.status(index)+"\n\nDieses Gerät und seine Apps können deinen Kartenausschnitt mit Standort, Route und Markierungen sehen. Die Freigabe endet mit dem Platz. Du kannst sie jederzeit einzeln ausschalten.")
+                .setMessage(ObdShare.status(index)+"\n\nDieses Gerät und seine Apps können deinen Kartenausschnitt mit Standort, Route und Markierungen auch ohne OBD sehen. Die Freigabe endet mit dem Platz. Du kannst sie jederzeit einzeln ausschalten.")
                 .setNegativeButton("Abbrechen",null).setPositiveButton("Karte teilen",(d,i)->{
                     if(NavTools.locked(this)){notice("Bitte im Stand freigeben.");return;}
                     if(ready() && ObdShare.active(index))ObdShare.setMap(index,true);
@@ -214,12 +222,20 @@ public final class ObdShareActivity extends Activity {
         map=new ImageView(this);
         map.setContentDescription("Kartenausschnitt vom Sender");
         map.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        map.setAdjustViewBounds(true);
+        map.setBackground(ui.panel(SURFACE,20,0));
+        map.setClipToOutline(true);
         map.setVisibility(View.GONE);
-        body.addView(map,-1,ui.dp(208));
+        ui.add(body,map);
         credit=ui.text("© OpenStreetMap-Mitwirkende · ODbL",11,MUTED);
         credit.setGravity(Gravity.CENTER);
         credit.setVisibility(View.GONE);
-        body.addView(credit,-1,-2);
+        ui.add(body,credit);
+        mapHint=ui.text("Fahrzeugwerte erscheinen automatisch, sobald OBD Daten liefert.",15,MUTED);
+        mapHint.setVisibility(View.GONE);
+        ui.add(body,mapHint);
+        readings=ui.column();
+        body.addView(readings,-1,-2);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         boolean wide=getResources().getConfiguration().screenWidthDp>=600;
         String[] keys={"kmh","rpm","tankPct","rangeKm","lph","l100","coolantC","oilC","boostBar","volts","loadPct","airGps","dpf"};
@@ -228,7 +244,7 @@ public final class ObdShareActivity extends Activity {
         LinearLayout row=null;
         int cols=wide?4:2;
         for(int i=0;i<keys.length;i++){
-            if(i%cols==0){row=ui.row();ui.add(body,row);}
+            if(i%cols==0){row=ui.row();ui.add(readings,row);}
             LinearLayout cell=ui.column();
             cell.setBackground(ui.panel(SURFACE,18,0));
             cell.setPadding(ui.dp(10),ui.dp(10),ui.dp(10),ui.dp(10));
@@ -245,7 +261,7 @@ public final class ObdShareActivity extends Activity {
             }
             fields.put(keys[i],value);
         }
-        ui.add(body,ui.text("≈ geschätzt   ·   – kein aktueller Wert",14,MUTED));
+        ui.add(readings,ui.text("≈ geschätzt   ·   – kein aktueller Wert",14,MUTED));
         ui.action(body,"Verbindung beenden",BLUE,this::menu);
         receiver=new ObdShare.Receiver(host,slot);
         receiver.start();
@@ -273,7 +289,15 @@ public final class ObdShareActivity extends Activity {
             if(receiver==null)return;
             long now=SystemClock.elapsedRealtime();
             JSONObject data=receiver.current(now);
-            android.graphics.Bitmap picture=data==null?null:receiver.map(now);
+            android.graphics.Bitmap picture=receiver.map(now);
+            boolean onlyMap=picture!=null && data==null;
+            int height=onlyMap?ViewGroup.LayoutParams.WRAP_CONTENT:ui.dp(208);
+            if(map.getLayoutParams().height!=height){
+                map.getLayoutParams().height=height;
+                map.requestLayout();
+            }
+            readings.setVisibility(onlyMap?View.GONE:View.VISIBLE);
+            mapHint.setVisibility(onlyMap?View.VISIBLE:View.GONE);
             if(picture!=shown){
                 shown=picture;
                 map.setImageBitmap(picture);
@@ -281,8 +305,9 @@ public final class ObdShareActivity extends Activity {
                 credit.setVisibility(map.getVisibility());
             }
             String state=receiver.status;
-            DriveUi.updateText(connection,data==null && "Live".equals(state)?"Warte auf aktuelle Daten":state);
-            connection.setTextColor(data==null?AMBER:GREEN);
+            DriveUi.updateText(connection,onlyMap?"Karte live · OBD offline":
+                    data==null && "Live".equals(state)?"Warte auf aktuelle Daten":state);
+            connection.setTextColor(data==null && picture==null?AMBER:GREEN);
             String test=value(data,"tankTestPct");
             tankTest.setVisibility("–".equals(test)?View.GONE:View.VISIBLE);
             DriveUi.updateText(tankTest,test);

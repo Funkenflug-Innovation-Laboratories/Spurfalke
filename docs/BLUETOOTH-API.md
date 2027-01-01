@@ -1,14 +1,14 @@
 # Spurfalke CAR · Bluetooth-API v1
 
-Ein Android-Handy liest den OBD-Adapter. Sechs Plätze stehen für gekoppelte Geräte über Bluetooth Classic bereit. Die tatsächliche Zahl gleichzeitiger Verbindungen hängt von den Geräten ab. Pro Gerät wird ein Platz verwendet.
+Ein Android-Handy kann die sichtbare GPS-Karte und optional Fahrzeugwerte vom OBD-Adapter übertragen. Sechs Plätze stehen für gekoppelte Geräte über Bluetooth Classic bereit. Die tatsächliche Zahl gleichzeitiger Verbindungen hängt von den Geräten ab. Pro Gerät wird ein Platz verwendet.
 
 ## Zwei Android-Geräte verbinden
 
-1. Kopple das vordere Handy mit dem OBD-Adapter und mit den hinteren Geräten in den Android-Bluetooth-Einstellungen. Nur das vordere Handy benötigt den Adapter.
-2. Starte vorn den Fahrdienst mit ausgewähltem Adapter. Öffne **Einstellungen → OBD und Sensoren → OBD teilen und Zweitdisplay**. Tippe auf **Platz 1 freigeben**, wähle das hintere Gerät und bestätige. Prüfe bei ähnlichen Gerätenamen die letzten beiden Adressblöcke.
+1. Kopple die Handys in den Android-Bluetooth-Einstellungen. Für Fahrzeugwerte kopple zusätzlich das vordere Handy mit dem OBD-Adapter. Für die Karte ohne OBD brauchen beide Handys mindestens CAR 1.0.10.
+2. Starte vorn den Fahrdienst und öffne **Einstellungen → OBD und Sensoren → OBD teilen und Zweitdisplay**. Mit eingerichtetem Adapter wähle **Platz 1 freigeben**. Das geht auch bei ausgeschalteter Zündung. Ohne eingerichteten Adapter wähle **Eigene Karte ohne OBD senden → Karte auf Platz 1 freigeben**. Wähle das hintere Gerät und bestätige. Prüfe bei ähnlichen Gerätenamen die letzten beiden Adressblöcke.
 3. Öffne hinten auf dem Willkommensbildschirm **Als Zweitdisplay öffnen** oder den gleichen Menüpunkt in den Einstellungen. Falls dort bereits ein OBD-Adapter ausgewählt ist, deaktiviere ihn zuerst in Spurfalke. Erlaube den Zugriff auf Geräte in der Nähe. Wähle **Sender auswählen**, das vordere Handy und **Platz 1**. Die reine Anzeige benötigt weder ein eigenes Fahrzeugprofil noch eine Standortfreigabe.
 4. Nutze für weitere Geräte jeweils einen freien Platz. Während der Empfang aktiv ist, bleibt der Bildschirm an. Nach dem Wechsel in den Hintergrund trennt die Anzeige die Verbindung. Beim Zurückkehren versucht sie es erneut.
-5. Optional lässt sich am Sender **Karte teilen** für den gewünschten Platz einschalten. Das Bild kann den Standort, die Route und Markierungen zeigen. Diese Freigabe ist anfangs aus. **Karte ausschalten** beendet sie unabhängig von den Fahrzeugwerten. Nur bei sichtbarer Cockpit- oder Vollbildkarte, aktuellem GPS und Live-Daten wird ein neues Bild erzeugt. Auf dem Zweitdisplay sind dafür keine eigenen Karten nötig.
+5. Wenn du vorn zunächst Fahrzeugwerte freigegeben hast, aktiviere zusätzlich **Karte teilen** für diesen Platz. Das Bild kann den Standort, die Route und Markierungen zeigen. **Karte ausschalten** beendet die Kartenfreigabe unabhängig von den Fahrzeugwerten. Kehre am Sender ins Cockpit oder zur Vollbildkarte zurück. Ein neues Bild entsteht nur bei sichtbarer Karte und aktuellem GPS. Auf dem Zweitdisplay sind keine eigenen Karten nötig. Ohne OBD zeigt es die Karte über die ganze Breite. Sobald Messwerte eintreffen, erscheinen sie unter der Karte.
 
 **Freigabe beenden** öffnet man am Sender über **Platz sperren** oder **Alle Freigaben beenden**. Ein Fahrzeug- oder Adapterwechsel, das Ende des Fahrdienstes und der Neustart der Sender-App beenden die Freigabe ebenfalls. Sie wird nicht gesichert. Eine Freigabe gilt für das ausgewählte Gerät einschließlich seiner zugriffsberechtigten Apps. Sie ist keine Beschränkung auf eine bestimmte App.
 
@@ -34,7 +34,7 @@ Beispiel mit künstlichen Werten
 {"v":1,"online":false}
 ```
 
-Jede Zeile ersetzt die vorherigen Messwerte vollständig. Fehlende Felder bedeuten „kein aktueller Wert“. Eine echte Null bleibt sichtbar. Bei `online=false`, Verbindungsabbruch oder mehr als 3,5 Sekunden ohne Paket die Anzeige leeren. Nur Version 1 akzeptieren. Die maximale Zeilenlänge ohne LF beträgt 4096 Byte, bei einem Paket mit `mapJpeg` 49152 Byte. Bei älteren Empfängern mit fester 4096-Byte-Grenze die Karte ausgeschaltet lassen.
+Jede Zeile ersetzt die vorherigen Messwerte vollständig. Fehlende Felder bedeuten „kein aktueller Wert“. Eine echte Null bleibt sichtbar. Bei `online=false` nur die Fahrzeugwerte leeren. Das Kartenbild hängt unabhängig davon an `mapLive`. Auch bei `online=false` darf ein Paket ein neues Bild enthalten. Folgepakete mit `mapLive=true` ohne Bild verlängern dessen Lebensdauer nicht. Bei Verbindungsabbruch oder mehr als 3,5 Sekunden ohne Paket die gesamte Anzeige leeren. Nur Version 1 akzeptieren. Die maximale Zeilenlänge ohne LF beträgt 4096 Byte, bei einem Paket mit `mapJpeg` 49152 Byte. Bei älteren Empfängern mit fester 4096-Byte-Grenze die Karte ausgeschaltet lassen.
 
 | Feld | Bedeutung |
 |---|---|

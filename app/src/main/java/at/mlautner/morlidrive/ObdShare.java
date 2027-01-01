@@ -105,14 +105,15 @@ final class ObdShare {
         long now=SystemClock.elapsedRealtime();
         if(!DisplayMap.due(now))return;
         DisplayMap[] recipients=null;
-        for(Sender s:senders)if(s!=null && s.map!=null && s.client!=null && !OFFLINE.equals(s.frame)){
+        for(Sender s:senders)if(s!=null && s.map!=null && s.client!=null){
             if(recipients==null)recipients=new DisplayMap[SLOTS];
             recipients[s.slot]=s.map;
         }
         if(recipients!=null)DisplayMap.capture(view,recipients,now);
     }
     static String withMap(String json,DisplayMap.Frame map,DisplayMap.Frame sent){
-        if(map==null || OFFLINE.equals(json))return json;
+        // "online" only describes the vehicle. A map has its own opt-in and lifetime.
+        if(map==null)return json;
         return json.substring(0,json.length()-1)+",\"mapLive\":true"+
                 (map==sent?"":",\"mapJpeg\":\""+map.jpeg+"\"")+"}";
     }
@@ -127,7 +128,7 @@ final class ObdShare {
     }
     static void stopAll(){for(int i=0;i<SLOTS;i++)stop(i);}
     static boolean grant(BluetoothAdapter bt,int slot,BluetoothDevice peer,long vehicle,String adapter){
-        if(!DriveService.running || adapter.isEmpty() || adapter.equalsIgnoreCase(peer.getAddress())
+        if(!DriveService.running || adapter.equalsIgnoreCase(peer.getAddress())
                 || peer.getBondState()!=BluetoothDevice.BOND_BONDED)return false;
         for(Sender s:senders)if(s!=null && s.peer.equals(peer))return false;
         stop(slot);
@@ -145,7 +146,7 @@ final class ObdShare {
                 stop(i);
                 continue;
             }
-            if(packet==null)packet=encode(data!=null && adapter.equals(data.adapter)?data:null,now,cockpit);
+            if(packet==null)packet=encode(!adapter.isEmpty() && data!=null && adapter.equals(data.adapter)?data:null,now,cockpit);
             s.frame=packet;
             s.published=now;
         }
@@ -202,16 +203,19 @@ final class ObdShare {
                     DisplayMap.Frame sent=null;
                     while(!stopped && bonded()){
                         long now=SystemClock.elapsedRealtime();
-                        String json=now-published>3000?OFFLINE:frame;
+                        long tick=published;
+                        boolean active=tick>0 && now>=tick && now-tick<=3000;
+                        String json=active?frame:OFFLINE;
                         DisplayMap grant=map;
-                        DisplayMap.Frame image=grant==null || OFFLINE.equals(json)?null:grant.current(now);
+                        DisplayMap.Frame image=grant==null || !active?null:grant.current(now);
                         String payload=withMap(json,image,sent);
                         if(stopped)return;
                         if(grant!=map)continue;
                         out.write((payload+"\n").getBytes(StandardCharsets.UTF_8));
                         out.flush();
                         sent=image;
-                        status=OFFLINE.equals(json)?"Verbunden · wartet auf OBD":"Verbunden · sendet";
+                        status=!OFFLINE.equals(json)?"Verbunden · sendet":image!=null?"Verbunden · sendet Karte":
+                                grant!=null?"Verbunden · wartet auf Karte":"Verbunden · wartet auf OBD";
                         Thread.sleep(1000);
                     }
                 }catch(InterruptedException end){return;}
@@ -232,17 +236,20 @@ final class ObdShare {
         volatile JSONObject data;
         private volatile android.graphics.Bitmap picture;
         private volatile long pictureAt;
+        private boolean connected(long now){
+            return !stopped && now>=last && now-last<=3500;
+        }
         android.graphics.Bitmap map(long now){
-            return current(now)!=null && now>=pictureAt && now-pictureAt<=DisplayMap.EXPIRY_MS?picture:null;
+            return connected(now) && now>=pictureAt && now-pictureAt<=DisplayMap.EXPIRY_MS?picture:null;
         }
         void receive(JSONObject incoming,long now){
             boolean live=incoming.optBoolean("online");
             Object jpeg=incoming.remove("mapJpeg");
-            if(!live || !Boolean.TRUE.equals(incoming.opt("mapLive")))picture=null;
+            if(!Boolean.TRUE.equals(incoming.opt("mapLive")))picture=null;
             else if(jpeg!=null){
                 picture=jpeg instanceof String?DisplayMap.decode((String)jpeg):null;
                 pictureAt=now;
-            }
+            }else if(!connected(now))picture=null;
             data=live?incoming:null;
             last=now;
         }
@@ -253,7 +260,7 @@ final class ObdShare {
         void cancel(){stopped=true;interrupt();close(socket);}
         JSONObject current(long now){
             if(deadline>0 && now>deadline)close(socket);
-            return !stopped && now>=last && now-last<=3500?data:null;
+            return connected(now)?data:null;
         }
         public void run(){
             while(!stopped){

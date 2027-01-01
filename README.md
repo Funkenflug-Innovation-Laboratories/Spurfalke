@@ -10,7 +10,7 @@ Offline-Navigation, Fahrtenbuch und Fahrzeugdaten für Android. Die drei Edition
 
 | Signierte APK | Einsatz |
 | --- | --- |
-| [CAR 1.0.9](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.9/Spurfalke-CAR-1.0.9.apk) | Pkw mit GPS und optionalem OBD-Adapter |
+| [CAR 1.0.10](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.10/Spurfalke-CAR-1.0.10.apk) | Pkw mit GPS und optionalem OBD-Adapter |
 | [Motorcycle 1.0.1](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/Spurfalke-Motorcycle-1.0.1.apk) | GPS und Tankbuch ohne Bluetooth-OBD |
 | [LKW 1.0.1](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/Spurfalke-LKW-1.0.1.apk) | Testversion mit GPS und Standard-OBD |
 
@@ -18,7 +18,13 @@ Alle Editionen nutzen das Pkw-Profil. Die Routenplanung prüft keine Lkw-Beschr�
 
 Mit **0°** richtest du die Karte in Fahrtrichtung aus. Die Karte hält die Position beim Einblenden der Leisten. CAR fragt fehlende Tank- und Ölwerte erneut ab. Welche Werte ankommen, hängt vom Fahrzeug und vom OBD-Adapter ab.
 
-[Versionshinweise](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.9) · [SHA-256 CAR](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.9/SHA256SUMS.txt) · [SHA-256 Motorcycle und LKW](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/SHA256SUMS.txt) · [Testergebnisse](docs/PRUEFUNG.md) · [Alle Releases](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)
+[Versionshinweise](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.10) · [SHA-256 CAR](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.10/SHA256SUMS.txt) · [SHA-256 Motorcycle und LKW](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/download/v1.0.1/SHA256SUMS.txt) · [Testergebnisse](docs/PRUEFUNG.md) · [Alle Releases](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases)
+
+## Android CAR 1.0.10 · Build 35
+
+Installiere CAR 1.0.10 auf beiden Handys. Das Zweitdisplay zeigt die freigegebene Karte auch ohne OBD-Verbindung. Wenn keine Fahrzeugwerte ankommen, nimmt die Karte die ganze Breite ein. Sobald Messwerte vorliegen, erscheinen sie automatisch darunter.
+
+Aktiviere auf dem vorderen Handy **Einstellungen → OBD und Sensoren → OBD teilen und Zweitdisplay → Karte teilen** für den jeweiligen Platz. Ohne eingerichteten Adapter gibt es dort **Eigene Karte ohne OBD senden**. Lass die Cockpit- oder Vollbildkarte mit aktuellem GPS sichtbar. Das Bild kann Standort, Route und Markierungen enthalten. [Einrichtung und Bluetooth-API](docs/BLUETOOTH-API.md)
 
 ## Android CAR 1.0.9 · Build 34
 
@@ -74,9 +80,9 @@ Bei einem kurzen Sicherungspasswort erzeugt die App einmalig einen zusätzlichen
 
 - **MorliDrive 0.7.0** und die **0.9.x-Testreihe** gehören zum [Vorgängerprojekt](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive). Die Markierung „Latest“ auf GitHub gilt jeweils für das einzelne Repository.
 - **Spurfalke ab 1.0.0** hat eigene App-Kennungen. Wer neu einsteigt, kann die APK oben direkt installieren.
-- Wer **CAR 1.0.9 (Build 34)** bereits installiert hat, verwendet dieselbe APK und muss sie nicht erneut installieren.
+- Wer **CAR 1.0.10 (Build 35)** bereits installiert hat, verwendet dieselbe APK und muss sie nicht erneut installieren.
 
-**Frühere Versionen** · [CAR 1.0.8](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.8) · [CAR 1.0.7](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.7) · [CAR 1.0.3](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.3) · [1.0.0 Build 2 mit APKs](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0%2B2) · [1.0.0 Build 1 als Quellstand](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0) · [MorliDrive und Spurfalke Lab bis 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive)
+**Frühere Versionen** · [CAR 1.0.9](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.9) · [CAR 1.0.8](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.8) · [CAR 1.0.7](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.7) · [CAR 1.0.3](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.3) · [1.0.0 Build 2 mit APKs](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0%2B2) · [1.0.0 Build 1 als Quellstand](https://github.com/Funkenflug-Innovation-Laboratories/Spurfalke/releases/tag/v1.0.0) · [MorliDrive und Spurfalke Lab bis 0.9.30](https://github.com/Funkenflug-Innovation-Laboratories/MorliDrive)
 
 ## Wechsel von der Android-Testversion
 

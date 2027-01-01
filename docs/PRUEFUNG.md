@@ -1,5 +1,11 @@
 # Prüfung von Spurfalke
 
+## Android CAR 1.0.10 · Build 35
+
+Die signierte APK lief als Update auf Galaxy A71 und Galaxy A53. Bei beiden Geräten stimmte die installierte Datei mit der lokalen APK überein. Das A71 hatte einen OBD-Adapter eingerichtet, bekam aber keine Fahrzeugdaten. Mit freigegebener Karte und aktuellem GPS zeigte das A53 auf Platz 1 „Karte live · OBD offline“. Der Kartenausschnitt mit Positionspfeil blieb über mehrere Bildwechsel sichtbar. Die Messfelder waren ausgeblendet.
+
+Alle 224 Android-Unit-Tests und die separaten Java-Tests bestanden. Die neuen Tests prüfen die Karte vor, während und nach dem Empfang von OBD-Werten, den Widerruf, ungültige Bilder und die Zeitgrenzen für Bild und Verbindung. Der Wechsel zu echten Fahrzeugwerten und der Sendebetrieb ohne eingerichteten Adapter wurden auf den beiden Handys nicht erprobt.
+
 ## Android CAR 1.0.9 · Build 34
 
 Alle 222 Android-Unit-Tests und die separaten Java-Tests bestanden. Die neuen Tests prüfen die Vorschau, das Verwerfen und Speichern der Auswahl, individuelle Farben und schnelle Tabwechsel. Nach abgebrochenen Übergängen bleibt nur die zuletzt gewählte Seite sichtbar.
