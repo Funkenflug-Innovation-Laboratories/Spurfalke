@@ -1221,6 +1221,7 @@ public final class MainActivity extends android.app.Activity {
             panel.action("Verbindung testen","obd diagnose",this::obdCheck);
             panel.action("Live-Sensoren","öl temperatur verbrauch",this::openSensors);
             panel.action("Sensoraufzeichnung und Warnungen","obd grenzwerte",()->Telemetry.settings(this,store));
+            if(VwCluster.golfTdi(store)) panel.action("4Motion · Diagnose und Ölwechsel","haldex allrad abs pumpe",()->AwdPanel.show(this,store));
             panel.action("Fahrzeugstatus und Fehlercodes","diagnose",()->Faults.show(this));
         }
         panel.group("Cockpit und Bedienung",R.drawable.ic_dial,DriveUi.VIOLET);
