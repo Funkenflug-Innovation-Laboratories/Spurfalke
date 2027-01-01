@@ -75,8 +75,7 @@ final class AwdPanel {
         };
         refresh.run();
         ui.add(box,service);
-        Button date=new Button(a);
-        date.setText("Letzten Ölwechsel eintragen");
+        Button date=ui.button("Letzten Ölwechsel eintragen",DriveUi.AMBER,false,()->{});
         date.setOnClickListener(v->{
             if (!a.settingsAllowed()) return;
             LocalDate today=LocalDate.now();
@@ -90,13 +89,24 @@ final class AwdPanel {
         });
         ui.add(box,date);
         ui.add(box,ui.text("Nur lesen · keine Pumpenbetätigung. Ein leerer Fehlerspeicher beweist keine Kraftübertragung. — bedeutet kein verwertbarer Wert. Messreihe bleibt bis zum Schließen im Speicher.",14,DriveUi.MUTED));
-        Button once=new Button(a), series=new Button(a);
-        once.setText("Allrad und ABS auslesen");
-        series.setText("Messreihe starten · 60 s");
+        Button once=ui.button("Allrad und ABS auslesen",DriveUi.ACCENT,true,()->{});
+        Button series=ui.button("Messreihe starten · 60 s",DriveUi.ACCENT,false,()->{});
         ui.add(box,once);ui.add(box,series);
         TextView state=ui.title("Bereit",16,DriveUi.TEXT), report=ui.text("",15,DriveUi.TEXT);
         report.setTextIsSelectable(true);
-        ui.add(box,state);ui.add(box,report);
+        ui.add(box,state);
+        Button copy=ui.button("Bericht kopieren",DriveUi.ACCENT,false,()->{
+            if (!a.settingsAllowed() || report.length()==0) return;
+            android.content.ClipboardManager clipboard=a.getSystemService(android.content.ClipboardManager.class);
+            if (clipboard!=null) {
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("4Motion",
+                        "Spurfalke · 4Motion · ungeprüfte Messwertzuordnung\n"+report.getText()));
+                state.setText("Bericht kopiert");
+            }
+        });
+        copy.setVisibility(android.view.View.GONE);
+        ui.add(box,copy);ui.add(box,report);
+        ui.add(box,ui.text("Messwertquellen · OBDb Golf, Tiguan und Audi S3 · CC BY-SA 4.0 · github.com/OBDb",12,DriveUi.MUTED));
         AlertDialog dialog=new DriveDialog(a).setTitle("4Motion · Diagnose").setView(ui.scroll(box)).setNegativeButton("Schließen",null).create();
         Session[] local=new Session[1];
         android.view.View.OnClickListener start=v->{
@@ -109,19 +119,21 @@ final class AwdPanel {
             if (!active.compareAndSet(null,s)) {state.setText("Abfrage läuft bereits.");return;}
             local[0]=s;
             once.setEnabled(false);series.setEnabled(false);date.setEnabled(false);
-            report.setText("");
+            report.setText("");copy.setVisibility(android.view.View.GONE);
             state.post(new Runnable(){
                 public void run(){
                     if (!dialog.isShowing() || local[0]!=s) return;
                     long elapsed=SystemClock.elapsedRealtime()-s.start;
                     if (!s.done && elapsed>(s.series?67000:27000)) {
                         active.compareAndSet(s,null);
+                        if (s.report.startsWith("Warte")) s.report="Keine aktuellen Daten vom Adapter.";
                         state.setText("Zeitüberschreitung · Ergebnis unvollständig");
                     } else if (!s.done) {
                         state.setText("Lese Daten · "+elapsed/1000+" s");
                         state.postDelayed(this,500);return;
                     } else state.setText("Abfrage beendet");
                     report.setText(s.report);
+                    copy.setVisibility(android.view.View.VISIBLE);
                     once.setEnabled(true);series.setEnabled(true);date.setEnabled(true);
                 }
             });

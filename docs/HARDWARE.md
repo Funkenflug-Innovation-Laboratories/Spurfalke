@@ -31,3 +31,21 @@ Die folgenden Ergebnisse stammen aus dem [Fahrzeugtest mit CAR 1.0.2, Build 10](
 | Tankfüllstand | Noch offen. Der aus dem Datenblock `22 22B0` abgeleitete Wert war größer als der Tankinhalt und wurde verworfen. Ein Strich bedeutet daher nicht „Tank leer“. |
 
 [Zurück zu den Downloads](../README.md) · [Prüfprotokoll der veröffentlichten Version](PRUEFUNG.md)
+
+## Golf VII 4Motion im Testbuild
+
+Unter **Einstellungen → OBD und Sensoren → 4Motion · Diagnose und Ölwechsel** im Golf-VII-Dieselprofil nur bei vorhandenem Allrad verwenden. Der Vgate iCar Pro 2S ist für die bisherige Bluetooth-Verbindung erprobt. Die Abfragen für J492 und ABS sind am Fahrzeug noch zu bestätigen. Eine separat installierte Test-App braucht ein eigenes Fahrzeugprofil. Die reguläre App vorher vom Adapter trennen.
+
+1. Im Stand Zündung einschalten und aktuelle Live-Sensordaten abwarten. Die 4Motion-Abfrage hat eine eigene Starttaste und ist unabhängig von der Tank- und Öloption.
+2. **Allrad und ABS auslesen** prüft beide Fehlerspeicher. Eine fehlende Antwort lässt den Zustand offen. Auch ohne gespeicherten Fehler kann die Kraftübertragung gestört sein.
+3. **Messreihe starten** fragt bis zu 60 Sekunden lang weitere Werte im Wechsel mit der normalen OBD-Abfrage ab. Das Zeitfenster ist keine feste Abtastrate. Bei einer Messfahrt das Telefon erst im Stand wieder bedienen. Kein absichtliches Durchdrehen der Räder.
+4. Ergebnis vor dem Schließen über **Bericht kopieren** sichern. Die Messreihe wird im Dialog gehalten und nicht ins Fahrtenbuch geschrieben. Das letzte Servicedatum bleibt pro Fahrzeug gespeichert. Das Fenster zeigt den Termin nach drei Jahren an.
+
+### Messwertquellen und Grenzen
+
+Die App sendet ausschließlich feste Leseabfragen (UDS 19 02 FF und 22). Keine Fehlerlöschung, Stellglieddiagnose oder Anpassung. Der Adapter wird nach der Abfrage zurückgesetzt. Bei fehlgeschlagener Wiederherstellung wird die Verbindung neu aufgebaut. Die vier Raddrehzahlen werden zeitlich versetzt gelesen. Weder Drehzahldifferenz noch Strom ergeben eine prozentuale Kraftverteilung.
+
+Die Zuordnung der Messwerte basiert auf Daten von [OBDb](https://github.com/OBDb) unter [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Die hier ausgewählten und an die deutsche Anzeige angepassten Signalzuordnungen stehen unter derselben Lizenz.
+
+- [Golf](https://github.com/OBDb/Volkswagen-Golf/blob/main/signalsets/v3/default.json) · ABS 713/77D, 1800–1803 für Modelljahre bis 2020.
+- [Tiguan](https://github.com/OBDb/Volkswagen-Tiguan/blob/main/signalsets/v3/default.json) und [Audi S3](https://github.com/OBDb/Audi-S3/blob/main/signalsets/v3/default.json) · 70F/779, 2BE6, 2BE7 und 2BE9 als vorläufige Zuordnung. Vor einer technischen Bewertung gegen das konkrete Steuergerät mit einem Werkstattgerät vergleichen. Fehlende, unvollständige oder unplausible Werte erscheinen als Strich.
